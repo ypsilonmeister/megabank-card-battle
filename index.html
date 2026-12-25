@@ -120,7 +120,11 @@
     overflow: hidden;
   }
   .bar > div { height: 100%; border-radius: 4px; transition: width .3s; }
-  .shared-hint { opacity: .75; }
+  .rule-hint {
+    display: flex; flex-wrap: wrap; justify-content: center; column-gap: 10px;
+    margin-top: 3px; font-size: 10.5px; line-height: 1.35; opacity: .8;
+  }
+  .rule-hint b { color: #ebd07f; }
   .shared-badges {
     display: flex;
     gap: 5px;
@@ -369,7 +373,7 @@
   }
   #flash.fx-flash { animation: fxFlash .85s ease-out; }
   @keyframes fxFlash { 0% { opacity: 1; } 100% { opacity: 0; } }
-  .fx-head-in { animation: fxHeadIn .28s ease-out; display: inline-block; }
+  .fx-head-in { animation: fxHeadIn .28s ease-out; }
   @keyframes fxHeadIn { 0% { opacity: 0; transform: scale(.9); } 100% { opacity: 1; transform: scale(1); } }
   .avatar.turn-on { animation: fxTurnGlow 1.6s ease-in-out infinite; }
   @keyframes fxTurnGlow {
@@ -614,6 +618,8 @@
   .modal-actions button.play { background: #ffd75e; color: #162231; padding: 8px 16px; font-size: 13px; font-weight: 800; }
   .modal-actions button.close { background: rgba(255,255,255,.12); color: #eef2f5; padding: 8px 14px; font-size: 13px; font-weight: 400; }
 
+  .rules-list { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.55; }
+
   /* Result breakdown modal */
   .res-cat {
     display: inline-block;
@@ -692,7 +698,7 @@
     #shared { padding: 5px 8px; font-size: 11px; }
     .gauges { flex-wrap: nowrap; gap: 6px; font-size: 11px; }
     .bar { width: 48px; height: 7px; }
-    .shared-hint { display: none; }
+    .rule-hint { font-size: 9.5px; column-gap: 7px; line-height: 1.3; margin-top: 2px; }
     .shared-badges {
       flex-wrap: nowrap;
       overflow-x: auto;
@@ -812,6 +818,27 @@
   }
 
 
+  /* ===== Narrow screens: five cards side by side, nothing off-screen ===== */
+  @media (max-width: 820px) {
+    #my-hand {
+      display: grid; grid-template-columns: repeat(5, minmax(0, 1fr));
+      width: 100%; gap: 4px; overflow: visible; align-items: stretch;
+    }
+    #my-hand .card { width: auto; min-width: 0; min-height: 0; padding: 4px; }
+    #my-hand .card .cost { width: 18px; height: 18px; font-size: 10.5px; }
+    #my-hand .card .badge { font-size: 8.5px; padding: 1px 3px; }
+    #my-hand .card-title { font-size: 10px; margin: 0 -3px; overflow-wrap: anywhere; }
+    #my-hand .card-art { height: 22px; margin: 2px 0; }
+    #my-hand .card-art span { font-size: 11px; letter-spacing: .08em; text-indent: .08em; }
+    #my-hand .card-text { font-size: 9px; line-height: 1.25; }
+    #my-hand .card-flavor { display: none; }
+    #stage .head { white-space: normal; font-size: 13.5px; line-height: 1.3; overflow-wrap: anywhere; }
+    .panel.A .line { display: none; }
+  }
+  @media (max-width: 820px) and (max-height: 780px) {
+    .panel .line { display: none; }
+  }
+
   /* ===== Detail = enlarged card (jinken zoom-style) ===== */
   #detail {
     left: 50%; right: auto; transform: translateX(-50%);
@@ -837,6 +864,8 @@
     border: 1px solid #8a6d2f; border-radius: 9px; font-weight: 900;
   }
   #detail button.play:disabled { filter: grayscale(.7); opacity: .45; }
+  #detail button.play small { display: block; font-size: 9.5px; font-weight: 700; opacity: .75; }
+  .dpick { font-size: 11px; color: #c3baa8; }
   #detail button.close { background: #242b36; color: #f6f1e3; border: 1px solid rgba(201,162,75,.4); border-radius: 9px; }
   @media (max-width: 560px) {
     #detail.open { flex-direction: column; align-items: center; }
@@ -887,6 +916,7 @@
   <div class="panel A me" id="panel-A"></div>
   <div class="controls">
     <button type="button" id="restart" class="ghost">最初から</button>
+    <button type="button" id="rules-btn" class="ghost">ルール</button>
     <button type="button" id="show-result" class="ghost" hidden>結果内訳</button>
     <span id="status"></span>
   </div>
@@ -895,6 +925,22 @@
 <div id="flash"></div>
 <div id="fx-layer"></div>
 <div id="detail"></div>
+
+<dialog id="rules-modal" closedby="any" aria-labelledby="rules-title">
+  <h1 id="rules-title">ルール</h1>
+  <ul class="rules-list">
+    <li>手番の順はラウンドごとに入れ替わる（A→B→C、次はB→C→A、C→A→B）。ラウンドの最初に障害度が<span data-rule="growth"></span>増え、障害イベントが1件起きる。</li>
+    <li>発言力の範囲で札を使う。発言力は毎ターン回復し、上限はラウンドごとに+1（最大10）。</li>
+    <li>障害度が0になると収束。<b>貢献＋影響力−責任×2</b> が最も高い派閥の勝ち。</li>
+    <li>信用が0になると全員敗北（収束と同時でも敗北）。</li>
+    <li><span data-rule="rounds"></span>ラウンドが終わって未収束の場合：障害度6以下は同じ得点で勝敗。7〜8は暫定稼働があるときだけ勝敗がつき、なければ全員敗北。9以上は全員敗北。</li>
+    <li>ラウンドの終わりに、復旧で4以上下げた派閥（最多の1つ）は責任+1。</li>
+    <li>相手を指定する札は、発動のときに相手を選ぶ。CPUはそのラウンドで一番復旧した相手を狙う。</li>
+  </ul>
+  <form method="dialog" class="modal-actions">
+    <button type="submit" class="close" autofocus>閉じる</button>
+  </form>
+</dialog>
 
 <dialog id="result-modal" closedby="any" aria-labelledby="result-title">
   <h1 id="result-title">対戦結果</h1>
@@ -950,15 +996,16 @@
     },
   };
   var TEXT = {
-    A1: '次の障害イベントを無効化', A2: '障害度-3（翌手番+1）', A3: '暫定稼働を開始・貢献+1',
-    A4: '障害度-4・責任+1（1回限り）', A5: '障害度-1・次の発言力-1', A6: '障害度-3・貢献+2',
-    A7: '障害度-5・信用-2・責任+2', A8: '場札 障害度-2・貢献+3',
-    B1: '場札 毎ターン影響力+1', B2: '発言力+2', B3: '相手の責任+2（自分の復旧が条件）',
-    B4: '責任を押し付け 自分の責任-2・信用-1', B5: '一番動いた相手の復旧を半減', B6: '全員の場札を1枚ずつ破壊',
-    B7: '信用+1・復旧が遅れる', B8: '場札 責任+を1回だけ無効化', B9: '首位の場札を全破壊・影響力-2',
-    B10: 'UR 全ての場札を破壊', B11: '場札 発言力の上限+1',
-    C1: '信用+2・次の発言力-2', C2: '信用+1・責任+1（照会も防ぐ）', C3: '信用+1',
-    C4: '場札 対外対応を積む', C5: '首位の影響力-2', C6: '信用+2（3手番後に未収束なら信用-3）'
+    A1: '次の障害イベントを無効化', A2: '障害度-3（次の自分の番の前に+1）', A3: '暫定稼働を開始・貢献+1',
+    A4: '障害度-4・責任+1', A5: '障害度-1・次の発言力-1', A6: '障害度-3・貢献+2・選んだ相手の責任+1',
+    A7: '障害度-5・信用-2・責任+2', A8: '場札 障害度-2・貢献+3。次の障害増加を1回止める',
+    B1: '場札 毎ターン影響力+1', B2: '発言力+2', B3: '選んだ相手の責任+2（自分の復旧が条件）',
+    B4: '責任逃れ 自分の責任-2・信用-1', B5: '選んだ相手の次の復旧を半減', B6: '全員の場札を1枚ずつ破壊',
+    B7: '信用+1・自分の次の復旧-1', B8: '場札 自分の責任+を1回だけ無効化', B9: '首位の派閥場札を破壊・影響力最多の相手-2',
+    B10: 'UR 全員の場札を破壊し影響力を5に戻す', B11: '場札 発言力の上限+1',
+    C1: '信用+2・次の発言力-2', C2: '信用+1・責任+1。手札にあると照会・改善命令を防ぐ', C3: '信用+1',
+    C4: '場札 イベントの信用減を1点防ぐ（1回）', C5: '影響力最多の相手の影響力-2（対外対応には数えない）',
+    C6: '信用+2。3ラウンド以内（最終Rまで）に収束しないと信用-3'
   };
   var GLYPH = {
     A1: '究明', A2: '切戻', A3: '暫定', A4: '増援', A5: '手業', A6: '迂回', A7: '再起動', A8: '恒久',
@@ -1467,9 +1514,6 @@
 
   function classifyDelayed(d) {
     var e0 = d && d.effects && d.effects[0];
-    if (e0 && e0.op === 'resource.add' && e0.resource === 'severity' && e0.amount > 0) {
-      return { kind: 'A2', amount: e0.amount };
-    }
     if (e0 && e0.op === 'flow.branch' && e0.if && e0.if.resource === 'severity') {
       var then0 = e0.then && e0.then[0];
       var penalty = (then0 && then0.amount) ? Math.abs(then0.amount) : 3;
@@ -1495,10 +1539,15 @@
     return m;
   }
 
+  function hasState(p, id) {
+    return p.states.some(function (st) { return st.id === id; });
+  }
+
   function captureSnapshot() {
     var env = game.state.environment.zones;
     return {
       turn: game.state.turn,
+      relapse: game.state.players.filter(function (p) { return hasState(p, 'relapse'); }).map(function (p) { return p.id; }),
       deckLen: env.deck.length,
       discardLen: env.discard.length,
       negateEvent: game.state.shared.resources.negateEvent,
@@ -1515,7 +1564,7 @@
     };
   }
 
-  function appendLogEntries(entries) {
+  function appendLogEntries(entries, targetId) {
     entries.forEach(function (e) {
       if (e.type === 'play') {
         var def = game.cardDefs[e.card];
@@ -1526,10 +1575,11 @@
             text: '⚡ 障害イベント 《' + def.name + '》',
           });
         } else {
+          var to = targetId && MegabankRules.needsTarget(def) ? ' → ' + NAMES[targetId] : '';
           uiLog.push({
             ev: false, kind: 'play',
-            head: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》 を発動！',
-            text: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》',
+            head: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》 を発動！' + to,
+            text: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》' + to,
           });
         }
       } else if (e.type === 'end') {
@@ -1560,17 +1610,12 @@
       if (!endedBeforeDelayed) {
         var delayedSlice = journalistIdx >= 0 ? prePhase.slice(journalistIdx + 1) : prePhase;
         var creditLoss = 0;
-        var sevGain = 0;
         delayedSlice.forEach(function (x) {
           if (x.type === 'resource' && x.resource === 'credit' && x.to < x.from) {
             creditLoss += (x.from - x.to);
           }
-          if (x.type === 'resource' && x.resource === 'severity' && x.to > x.from) {
-            sevGain += (x.to - x.from);
-          }
         });
         var remCreditLoss = creditLoss;
-        var remSevGain = sevGain;
         var curSev = game.state.shared.resources.severity;
         var curCredit = game.state.shared.resources.credit;
 
@@ -1591,19 +1636,19 @@
                 text: '⏰ 《復旧見込みの公表》期限：収束済みのためペナルティなし',
               });
             }
-          } else if (item.kind === 'A2') {
-            if (remSevGain > 0) {
-              var actualGain = Math.min(item.amount, remSevGain);
-              remSevGain -= actualGain;
-              uiLog.push({
-                ev: true, kind: 'delayed',
-                head: '⏳ 《切り戻し》再発：障害度+' + actualGain,
-                text: '⏳ 《切り戻し》再発：障害度+' + actualGain,
-              });
-            }
           }
         });
       }
+    }
+
+    if (!isInit) {
+      snap.relapse.forEach(function (pid) {
+        if (!hasState(game.playerById(pid), 'relapse')) {
+          uiLog.push({ ev: true, kind: 'delayed',
+            head: '⏳ 《切り戻し》再発：障害度+1（' + NAMES[pid] + '）',
+            text: '⏳ 《切り戻し》再発：障害度+1（' + NAMES[pid] + '）' });
+        }
+      });
     }
 
     // prePhase の終了ログ等を取り込む
@@ -1690,10 +1735,8 @@
 
     game.state.delayed.forEach(function (d) {
       var info = classifyDelayed(d);
-      if (info.kind === 'A2') {
-        badges.push({ cls: 'warn', text: '⏳ 切り戻し再発 障害+' + info.amount + ' (残' + d.turnsLeft + '手番)' });
-      } else if (info.kind === 'C6') {
-        badges.push({ cls: 'danger', text: '⏰ 復旧見込み期限 信用-' + info.amount + ' (残' + d.turnsLeft + '手番)' });
+      if (info.kind === 'C6') {
+        badges.push({ cls: 'danger', text: '⏰ 復旧見込み期限 あと' + Math.ceil(d.turnsLeft / 3) + 'R（信用-' + info.amount + '）' });
       } else {
         badges.push({ cls: 'warn', text: '遅延効果 (残' + d.turnsLeft + '手番)' });
       }
@@ -1726,6 +1769,9 @@
 
   function buildPlayerBadges(player) {
     var badges = [];
+    if (hasState(player, 'relapse')) {
+      badges.push({ cls: 'warn', text: '⏳ 次の番に障害+1' });
+    }
     if (player.states.some(function (st) { return st.id === 'halveRecovery'; })) {
       badges.push({ cls: 'warn', text: '⏳ 次復旧半減' });
     }
@@ -1781,7 +1827,7 @@
       if (ranked[0].resources.resp < ranked[1].resources.resp) {
         tieNote = '※ 同点のため責任の低い ' + NAMES[winner] + ' が優先されました';
       } else {
-        tieNote = '※ スコア・責任とも同点のため派閥順（A→B→C）により ' + NAMES[winner] + ' が優先されました';
+        tieNote = '※ スコア・責任とも同点のためこのラウンドの手番順により ' + NAMES[winner] + ' が優先されました';
       }
     }
 
@@ -1837,6 +1883,16 @@
     return '';
   }
 
+  function ruleHintHtml() {
+    var c = game.rules.config;
+    return '<div class="rule-hint">' +
+      '<span><b>収束</b> 障害度0→得点勝負（貢献＋影響力−責任×2）</span>' +
+      '<span><b>毎R</b> 障害度+' + c.growth + '</span>' +
+      '<span><b>信用0</b> 全員敗北</span>' +
+      '<span><b>' + c.rounds + 'R切れ</b> 障害7〜8は暫定稼働が必要、9以上は全員敗北</span>' +
+      '</div>';
+  }
+
   function renderShared() {
     var s = game.state.shared.resources;
     var creditPct = Math.max(0, Math.min(100, s.credit * 10));
@@ -1855,8 +1911,7 @@
       '<span class="gauge">障害度 <span class="val" data-metric="shared:severity">' + s.severity + '</span>' +
       '<span class="bar"><div style="width:' + sevPct + '%;background:' + (s.severity >= 9 ? '#ff6e6e' : '#ff9d5c') + '"></div></span></span>' +
       '<span style="white-space:nowrap">R ' + Math.min(game.state.turn, 12) + '/12</span>' +
-      '<span class="shared-hint">スコア＝貢献＋影響力−責任×2／信用0で全員敗北</span>' +
-      '</div>' + badgeHtml;
+      '</div>' + ruleHintHtml() + badgeHtml;
     Motion.applyMetricClasses(sharedEl);
   }
 
@@ -2096,7 +2151,7 @@
     if (def.cost && p.resources.energy < def.cost.amount) {
       return '発言力不足（必要 ' + def.cost.amount + '／現在 ' + p.resources.energy + '）';
     }
-    if (def.id === 'B3') return '今ターン障害度を減らしていないため発動不可';
+    if (def.id === 'B3') return 'このラウンドで自分が障害度を下げていないため発動不可';
     if (def.id === 'A4') return 'ベンダー連絡不通のため発動不可';
     return '発動条件を満たしていません';
   }
@@ -2116,6 +2171,13 @@
       : (energyNow < costN
         ? '<div class="dpred ng">発言力 ' + energyNow + '（あと ' + (costN - energyNow) + ' 必要）</div>'
         : '<div class="dpred">発言力 ' + energyNow + ' → ' + (energyNow - costN) + '</div>');
+    var targeted = MegabankRules.needsTarget(def);
+    var playButtons = targeted
+      ? game.opponentsOf(p).map(function (o) {
+          return '<button type="button" class="play d-play" data-target="' + o.id + '"' + (check.ok ? '' : ' disabled') + '>' +
+            escapeHtml(o.id + '派へ') + '<small>得点' + score(o) + '・責任' + o.resources.resp + '</small></button>';
+        }).join('')
+      : '<button type="button" class="play d-play"' + (check.ok ? '' : ' disabled') + '>発動</button>';
     d.innerHTML = '<div class="zoom-card card t' + def.type + (def.id === 'B10' ? ' ur' : '') + '">' +
       '<div class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span><span class="cost">' + costN + '</span></div>' +
       '<div class="card-title">《' + escapeHtml(def.name) + '》</div>' +
@@ -2123,22 +2185,26 @@
       '<p class="card-text">' + escapeHtml(TEXT[def.id] || '') + '</p>' +
       '<p class="card-flavor">「' + escapeHtml(FLAVOR[def.id] || '') + '」</p></div>' +
       '<div class="zoom-side">' + predHtml + reasonHtml +
-      '<div class="drow"><button type="button" class="play" id="d-play"' + (check.ok ? '' : ' disabled') + '>発動</button>' +
+      (targeted && check.ok ? '<div class="dpick">どちらに使う？</div>' : '') +
+      '<div class="drow">' + playButtons +
       '<button type="button" class="close" id="d-close">閉じる</button></div></div>';
     d.className = 'open';
-    document.getElementById('d-play').addEventListener('click', function () {
-      var prevLogLen = game.state.log.length;
-      var prevOver = game.state.over;
-      var r = game.playCard('A', instance.uid);
-      if (r.ok) {
-        appendLogEntries(game.state.log.slice(prevLogLen));
-        Motion.pulseStage(false);
-        Sound.play(def.id === 'B10' ? 'playUR' : 'play');
-        if (!prevOver && game.state.over) playEndSound();
-        closeDetail();
-        selectedUid = null;
-        render();
-      }
+    d.querySelectorAll('.d-play').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var prevLogLen = game.state.log.length;
+        var prevOver = game.state.over;
+        var targetId = btn.getAttribute('data-target') || undefined;
+        var r = game.playCard('A', instance.uid, { targetPlayerId: targetId });
+        if (r.ok) {
+          appendLogEntries(game.state.log.slice(prevLogLen), targetId);
+          Motion.pulseStage(false);
+          Sound.play(def.id === 'B10' ? 'playUR' : 'play');
+          if (!prevOver && game.state.over) playEndSound();
+          closeDetail();
+          selectedUid = null;
+          render();
+        }
+      });
     });
     document.getElementById('d-close').addEventListener('click', function () {
       selectedUid = null;
@@ -2162,9 +2228,10 @@
       if (!choice) { done(); return; }
       var prevLogLen = game.state.log.length;
       var prevOver = game.state.over;
-      var r = game.playCard(id, choice.uid);
+      var targetId = MegabankRules.pickTarget(game, id);
+      var r = game.playCard(id, choice.uid, { targetPlayerId: targetId });
       if (r.ok) {
-        appendLogEntries(game.state.log.slice(prevLogLen));
+        appendLogEntries(game.state.log.slice(prevLogLen), targetId);
         Motion.pulseStage(false);
         Sound.play(choice.defId === 'B10' ? 'playUR' : 'play');
         if (!prevOver && game.state.over) playEndSound();
@@ -2189,20 +2256,21 @@
     closeDetail();
     doAdvancePhase();
     render();
-    if (gen !== gameGen || game.state.over) { busy = false; render(); return; }
-    cpuTurn('B', gen, function () {
-      if (gen !== gameGen) return;
-      if (game.state.over) { busy = false; render(); return; }
-      doAdvancePhase();
+    runCpuTurns(gen);
+  }
+
+  function runCpuTurns(gen) {
+    if (gen !== gameGen) return;
+    if (game.state.over || game.currentPlayer().id === 'A') {
+      busy = false;
       render();
-      if (game.state.over) { busy = false; render(); return; }
-      cpuTurn('C', gen, function () {
-        if (gen !== gameGen) return;
-        if (game.state.over) { busy = false; render(); return; }
-        doAdvancePhase();
-        busy = false;
-        render();
-      });
+      return;
+    }
+    cpuTurn(game.currentPlayer().id, gen, function () {
+      if (gen !== gameGen) return;
+      if (!game.state.over) doAdvancePhase();
+      render();
+      runCpuTurns(gen);
     });
   }
 
@@ -2273,6 +2341,13 @@
   document.getElementById('end-turn').addEventListener('click', endTurn);
   document.getElementById('restart').addEventListener('click', newGame);
   document.getElementById('log-btn').addEventListener('click', openLogModal);
+  document.getElementById('rules-btn').addEventListener('click', function () {
+    var modal = document.getElementById('rules-modal');
+    var c = game.rules.config;
+    modal.querySelector('[data-rule="growth"]').textContent = c.growth;
+    modal.querySelector('[data-rule="rounds"]').textContent = c.rounds;
+    if (!modal.open && typeof modal.showModal === 'function') modal.showModal();
+  });
   document.getElementById('show-result').addEventListener('click', openResultModal);
   newGame();
 })();

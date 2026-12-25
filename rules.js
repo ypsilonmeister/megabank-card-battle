@@ -19,6 +19,10 @@
  */
 (function (global) {
 
+// Balance numbers in one place. index.html reads them for the rule display,
+// sim.js overrides them to compare variants.
+const CONFIG = { creditInit: 10, severityInit: 20, growth: 2, rounds: 12, forecastRounds: 3 };
+
 function scoreOf(p) { return p.resources.contrib + p.resources.inf - p.resources.resp * 2; }
 function hasField(game, player, defId) { return player.zones.field.some(function (c) { return c.defId === defId; }); }
 
@@ -65,18 +69,50 @@ function resolveEvent(game, defId) {
   }
 }
 
-function disasterStep(game) {
+// Cards with a target:'opponent' effect let the player pick who to hit.
+function needsTarget(def) {
+  return !!def && (def.effects || []).some(function (e) { return e.target === 'opponent'; });
+}
+
+// CPU choice: whoever recovered most this round (spec v0.3 足引っ張り);
+// ties and quiet rounds fall back to the score leader, then less resp, then rng.
+function pickTarget(game, actorId) {
+  const opps = game.opponentsOf(game.playerById(actorId));
+  if (!opps.length) return null;
+  const rank = function (p) { return p.resources.reduced * 10000 + scoreOf(p) * 100 - p.resources.resp; };
+  const best = Math.max.apply(null, opps.map(rank));
+  const tied = opps.filter(function (p) { return rank(p) === best; });
+  return tied[Math.floor(game.rng() * tied.length)].id;
+}
+
+// B8: cancels the first responsibility increase after it was fielded.
+// b8Mark is the level to restore; it follows responsibility downwards.
+function settleShields(game) {
+  game.state.players.forEach(function (p) {
+    const i = p.zones.field.findIndex(function (c) { return c.defId === 'B8'; });
+    const mark = p.resources.b8Mark;
+    if (i < 0) { if (mark >= 0) game.setResource(p, 'b8Mark', -1); return; }
+    if (mark < 0 || p.resources.resp < mark) { game.setResource(p, 'b8Mark', p.resources.resp); return; }
+    if (p.resources.resp > mark) {
+      game.setResource(p, 'resp', mark);
+      p.zones.discard.push(p.zones.field.splice(i, 1)[0]);
+      game.setResource(p, 'b8Mark', -1);
+    }
+  });
+}
+
+function disasterStep(game, cfg) {
   const first = game.state.players[0];
   game.setResource(first, 'recPenalty', 0);
   game.setResource(first, 'banA4', 0);
   game.state.players.forEach(function (p) { game.setResource(p, 'reduced', 0); });
-  // growth +2, negated once by any A8 on a field
+  // per-round growth, negated once by any A8 on a field
   let negated = false;
   for (const p of game.state.players) {
     const i = p.zones.field.findIndex(function (c) { return c.defId === 'A8'; });
     if (i >= 0) { p.zones.discard.push(p.zones.field.splice(i, 1)[0]); negated = true; break; }
   }
-  if (!negated) game.addResource(first, 'severity', 2);
+  if (!negated) game.addResource(first, 'severity', cfg.growth);
   // draw an event
   const env = game.state.environment.zones;
   if (!env.deck.length && env.discard.length) { env.deck = env.discard; env.discard = []; }
@@ -105,11 +141,13 @@ function roundEnd(game) {
   if (lead && lead.resources.reduced >= 4) game.addResource(lead, 'resp', 1);
 }
 
-function buildRules(deckIds, eventIds) {
+function buildRules(deckIds, eventIds, tune) {
+  const cfg = Object.assign({}, CONFIG, tune || {});
   return {
+    config: cfg,
     resources: [
-      { id: 'credit', scope: 'shared', initial: 10, min: 0, max: 99 },
-      { id: 'severity', scope: 'shared', initial: 20, min: 0, max: 99 },
+      { id: 'credit', scope: 'shared', initial: cfg.creditInit, min: 0, max: 99 },
+      { id: 'severity', scope: 'shared', initial: cfg.severityInit, min: 0, max: 99 },
       { id: 'provisional', scope: 'shared', initial: 0, min: 0, max: 1 },
       { id: 'negateEvent', scope: 'shared', initial: 0, min: 0, max: 1 },
       { id: 'recPenalty', scope: 'shared', initial: 0, min: 0, max: 1 },
@@ -131,8 +169,12 @@ function buildRules(deckIds, eventIds) {
     deck: deckIds,
     reactions: [],
     handlers: {
+      raiseShield: function (game, ctx) {
+        game.setResource(ctx.actor, 'b8Mark', ctx.actor.resources.resp);
+      },
       recover: function (game, ctx, effect) {
         const p = ctx.actor;
+        settleShields(game); // the game may end on this recovery
         let amount = effect.amount || 0;
         amount -= game.getResource(p, 'recPenalty');
         if (p.states.some(function (s) { return s.id === 'recoveryMinus'; })) {
@@ -150,6 +192,19 @@ function buildRules(deckIds, eventIds) {
         }
         const gain = effect.contrib != null ? effect.contrib : actual;
         if (gain > 0) game.addResource(p, 'contrib', gain);
+      },
+      // C6: the deadline is counted in rounds (the engine counts player turns).
+      // It never slips past the last turn of the game, so a late forecast
+      // still has to be kept.
+      forecast: function (game, ctx) {
+        const n = game.state.players.length;
+        const roundsLeft = cfg.rounds - game.state.turn + 1;
+        const turns = Math.min(cfg.forecastRounds, roundsLeft) * n - game.state.currentPlayerIndex;
+        game.applyEffect({ op: 'effect.delay', turns: turns, effects: [
+          { op: 'flow.branch',
+            if: { resource: 'severity', op: '>', value: 0, target: 'self' },
+            then: [{ op: 'resource.add', resource: 'credit', amount: -3, target: 'self' }] },
+        ] }, ctx.actor);
       },
       destroyFieldEach: function (game) {
         game.state.players.forEach(function (p) {
@@ -175,20 +230,13 @@ function buildRules(deckIds, eventIds) {
     hooks: {
       onPhaseEnter: function (game, phase) {
         const p = game.currentPlayer();
-        if (game.state.currentPlayerIndex === 0) disasterStep(game);
+        if (game.state.currentPlayerIndex === 0) disasterStep(game, cfg);
         if (game.state.over) return;
-        // B8 shield: negates one responsibility increase since it was fielded
-        if (hasField(game, p, 'B8')) {
-          if (p.resources.b8Mark < 0) {
-            game.setResource(p, 'b8Mark', p.resources.resp);
-          } else if (p.resources.resp > p.resources.b8Mark) {
-            game.setResource(p, 'resp', p.resources.b8Mark);
-            const bi = p.zones.field.findIndex(function (c) { return c.defId === 'B8'; });
-            p.zones.discard.push(p.zones.field.splice(bi, 1)[0]);
-            game.setResource(p, 'b8Mark', -1);
-          }
-        } else if (p.resources.b8Mark >= 0) {
-          game.setResource(p, 'b8Mark', -1);
+        settleShields(game);
+        const relapse = p.states.find(function (x) { return x.id === 'relapse'; });
+        if (relapse) {
+          p.states = p.states.filter(function (x) { return x.id !== 'relapse'; });
+          game.addResource(p, 'severity', relapse.magnitude || 1);
         }
         if (hasField(game, p, 'B1')) game.addResource(p, 'inf', 1);
         const cap = Math.min(2 + game.state.turn, 10) + (hasField(game, p, 'B11') ? 1 : 0);
@@ -197,6 +245,7 @@ function buildRules(deckIds, eventIds) {
         game.setResource(p, 'energyAdj', 0);
       },
       onTurnEnd: function (game, player) {
+        settleShields(game);
         const idx = game.state.players.indexOf(player);
         if (idx === game.state.players.length - 1) roundEnd(game);
         // refill to 5
@@ -211,7 +260,7 @@ function buildRules(deckIds, eventIds) {
           if (state.shared.resources.credit <= 0) return { winner: 'all-lose' };
           const ranked = [...state.players].sort(function (a, b) { return scoreOf(b) - scoreOf(a) || a.resources.resp - b.resources.resp; });
           if (state.shared.resources.severity <= 0) return { winner: ranked[0].id };
-          if (state.turn > 12) {
+          if (state.turn > cfg.rounds) {
             const sev = state.shared.resources.severity;
             if (sev >= 9) return { winner: 'all-lose' };
             if (sev >= 7 && state.shared.resources.provisional < 1) return { winner: 'all-lose' };
@@ -242,7 +291,10 @@ const cpuProfiles = {
   },
 };
 
-const exported = { buildRules: buildRules, cpuProfiles: cpuProfiles, scoreOf: scoreOf };
+const exported = {
+  buildRules: buildRules, cpuProfiles: cpuProfiles, scoreOf: scoreOf,
+  CONFIG: CONFIG, needsTarget: needsTarget, pickTarget: pickTarget,
+};
 if (typeof module !== 'undefined' && module.exports) module.exports = exported;
 global.MegabankRules = exported;
 
