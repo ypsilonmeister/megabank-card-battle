@@ -150,7 +150,7 @@
     border: 1px solid rgba(255,215,94,.35);
     border-radius: 10px;
     padding: 5px 10px;
-    min-height: 40px;
+    min-height: 58px;
     transition: background-color .2s, border-color .2s;
   }
   #stage.is-ev {
@@ -158,7 +158,7 @@
     border-color: rgba(255,157,92,.50);
   }
   #stage .head {
-    font-size: 14px;
+    font-size: 19px;
     font-weight: 800;
     color: #ffd75e;
     white-space: nowrap;
@@ -210,8 +210,9 @@
     min-width: 0;
   }
   .avatar {
-    width: 34px;
-    height: 34px;
+    width: 48px;
+    height: 48px;
+    box-shadow: 0 0 0 2px rgba(0,0,0,.45), 0 2px 8px rgba(0,0,0,.5);
     border-radius: 50%;
     overflow: hidden;
     display: inline-flex;
@@ -296,15 +297,15 @@
   /* Motion animations (only active in normal motion mode) */
   @keyframes fxValPop {
     0% { transform: scale(1); }
-    40% { transform: scale(1.32); }
+    40% { transform: scale(1.55); }
     100% { transform: scale(1); }
   }
   @keyframes fxShake {
     0% { transform: translate3d(0, 0, 0); }
-    20% { transform: translate3d(-3px, 1px, 0); }
-    40% { transform: translate3d(3px, -1px, 0); }
-    60% { transform: translate3d(-2px, -1px, 0); }
-    80% { transform: translate3d(2px, 1px, 0); }
+    20% { transform: translate3d(-7px, 2px, 0); }
+    40% { transform: translate3d(7px, -2px, 0); }
+    60% { transform: translate3d(-5px, -1px, 0); }
+    80% { transform: translate3d(4px, 1px, 0); }
     100% { transform: translate3d(0, 0, 0); }
   }
   @keyframes fxStagePulse {
@@ -317,10 +318,10 @@
   }
 
   html[data-motion="normal"] .fx-val-pop {
-    animation: fxValPop .42s cubic-bezier(.22, 1, .36, 1);
+    animation: fxValPop .55s cubic-bezier(.22, 1, .36, 1);
   }
   html[data-motion="normal"] .fx-shake {
-    animation: fxShake .32s ease-out;
+    animation: fxShake .5s ease-out;
   }
   html[data-motion="normal"] .fx-stage-pulse {
     animation: fxStagePulse .46s ease-out;
@@ -336,6 +337,45 @@
     animation: none !important;
     transform: none !important;
   }
+
+  /* Floating delta pills (jinken-style: the change itself is shown, not just the new value) */
+  #fx-layer {
+    position: fixed; left: 50%; top: 118px; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 5px;
+    pointer-events: none; z-index: 60;
+  }
+  .fx-pill {
+    padding: 4px 14px; border-radius: 999px; font-weight: 900; font-size: 14.5px;
+    color: #fff; background: #444; border: 2px solid rgba(255,255,255,.65);
+    box-shadow: 0 6px 18px rgba(0,0,0,.55); white-space: nowrap;
+    animation: fxPill 1.5s ease-out forwards;
+  }
+  .fx-pill.good { background: #14532d; border-color: #6fd598; }
+  .fx-pill.bad { background: #5c1618; border-color: #f0a5a5; }
+  .fx-pill.note { background: #5a4a12; border-color: #ffd75e; }
+  @keyframes fxPill {
+    0% { opacity: 0; transform: translateY(10px) scale(.85); }
+    15% { opacity: 1; transform: translateY(0) scale(1); }
+    70% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-24px) scale(1); }
+  }
+  #flash {
+    position: fixed; inset: 0; pointer-events: none; z-index: 55; opacity: 0;
+    background: radial-gradient(ellipse at center, rgba(255,60,40,0) 40%, rgba(255,60,40,.38) 100%);
+  }
+  #flash.fx-flash { animation: fxFlash .55s ease-out; }
+  @keyframes fxFlash { 0% { opacity: 1; } 100% { opacity: 0; } }
+  .fx-head-in { animation: fxHeadIn .28s ease-out; display: inline-block; }
+  @keyframes fxHeadIn { 0% { opacity: 0; transform: scale(.9); } 100% { opacity: 1; transform: scale(1); } }
+  .avatar.turn-on { animation: fxTurnGlow 1.6s ease-in-out infinite; }
+  @keyframes fxTurnGlow {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(0,0,0,.45), 0 0 0 4px rgba(255,215,94,.25); }
+    50% { box-shadow: 0 0 0 2px rgba(0,0,0,.45), 0 0 14px 5px rgba(255,215,94,.75); }
+  }
+  .avatar.fx-actor { animation: fxActor .6s ease-out; }
+  @keyframes fxActor { 0% { transform: scale(1); } 35% { transform: scale(1.22); } 100% { transform: scale(1); } }
+  html[data-motion="reduced"] .fx-pill { animation-duration: .1s; }
+  html[data-motion="reduced"] .avatar.turn-on, html[data-motion="reduced"] .avatar.fx-actor { animation: none; }
 
   /* Hand & cards */
   #my-hand {
@@ -584,12 +624,12 @@
     }
     .shared-badges::-webkit-scrollbar { display: none; }
 
-    #stage { padding: 4px 8px; min-height: 36px; }
-    #stage .head { font-size: 12.5px; }
+    #stage { padding: 6px 8px; min-height: 50px; }
+    #stage .head { font-size: 15px; }
     #stage .latest { font-size: 10.5px; }
 
     .panel { padding: 5px 8px; font-size: 11px; line-height: 1.3; }
-    .avatar { width: 30px; height: 30px; font-size: 12px; }
+    .avatar { width: 40px; height: 40px; font-size: 12px; }
     .pname { font-size: 12px; }
     .ptitle { font-size: 9.5px; }
     .score { font-size: 14px; }
@@ -617,7 +657,7 @@
   @media (max-height: 780px) {
     #app { padding: 5px 6px; gap: 4px; }
     .panel { padding: 4px 8px; }
-    .avatar { width: 28px; height: 28px; font-size: 11.5px; }
+    .avatar { width: 36px; height: 36px; font-size: 11.5px; }
     .line { font-size: 10.5px; }
     .card { width: 92px; min-height: 70px; padding: 4px 5px; font-size: 11px; }
     .card small { font-size: 9px; line-height: 1.25; }
@@ -650,6 +690,8 @@
   </div>
 </div>
 
+<div id="flash"></div>
+<div id="fx-layer"></div>
 <div id="detail"></div>
 
 <dialog id="result-modal" closedby="any" aria-labelledby="result-title">
@@ -762,7 +804,7 @@
     var STORAGE_KEY = 'megabank.sound';
     var MIN_INTERVAL = 50;
     var MAX_LATENCY = 250;
-    var enabled = storageGet(STORAGE_KEY) === 'on';
+    var enabled = storageGet(STORAGE_KEY) !== 'off';
     var ctx = null;
     var masterGain = null;
     var compressor = null;
@@ -1039,6 +1081,36 @@
       }, 340);
     }
 
+    var pendingFloaters = [];
+    var FLOAT_LABELS = { 'shared:credit': '信用', 'shared:severity': '障害度' };
+    var NAMES_SHORT = { A: 'A派', B: 'B派', C: 'C派' };
+    function floatLabel(key, delta) {
+      var name = FLOAT_LABELS[key];
+      if (!name) {
+        var parts = key.split(':');
+        var suffix = { resp: '責任', contrib: '貢献', inf: '影響力' }[parts[1]];
+        if (!suffix) return null;
+        name = NAMES_SHORT[parts[0]] + ' ' + suffix;
+      }
+      return name + ' ' + (delta > 0 ? '+' : '−') + Math.abs(delta);
+    }
+    function spawnFloaters() {
+      if (!pendingFloaters.length) return;
+      var layer = document.getElementById('fx-layer');
+      if (!layer) { pendingFloaters = []; return; }
+      var items = pendingFloaters.slice(0, 4);
+      pendingFloaters = [];
+      items.forEach(function (f, i) {
+        setTimeout(function () {
+          var pill = document.createElement('div');
+          pill.className = 'fx-pill ' + f.cls;
+          pill.textContent = f.text;
+          layer.appendChild(pill);
+          setTimeout(function () { pill.remove(); }, 1600);
+        }, i * 80);
+      });
+    }
+
     function recordMetricDeltas(prev, curr) {
       if (!prev || !curr) return;
       Object.keys(curr).forEach(function (key) {
@@ -1052,6 +1124,8 @@
         } else {
           cls = delta > 0 ? 'fx-val-good' : 'fx-val-bad';
         }
+        var fl = floatLabel(key, delta);
+        if (fl && key !== 'shared:turn') pendingFloaters.push({ text: fl, cls: cls.replace('fx-val-', '') });
         if (metricHighlights[key]) clearTimeout(metricHighlights[key].timer);
         metricHighlights[key] = {
           cls: cls,
@@ -1060,7 +1134,7 @@
             delete metricHighlights[key];
             var node = document.querySelector('[data-metric="' + key + '"]');
             if (node) node.classList.remove('fx-val-good', 'fx-val-bad', 'fx-val-note', 'fx-val-pop');
-          }, 650),
+          }, 1150),
         };
       });
     }
@@ -1097,6 +1171,7 @@
       pulseStage: pulseStage,
       shakeApp: shakeApp,
       recordMetricDeltas: recordMetricDeltas,
+      spawnFloaters: spawnFloaters,
       applyMetricClasses: applyMetricClasses,
       clearMetrics: clearMetrics,
     };
@@ -1599,7 +1674,11 @@
     prow.className = 'prow';
     var ident = document.createElement('span');
     ident.className = 'pident';
-    ident.appendChild(PortraitManager.buildAvatar(id, '', true));
+    var avEl = PortraitManager.buildAvatar(id, '', true);
+    if (!game.state.over && game.currentPlayer() && game.currentPlayer().id === id) avEl.classList.add('turn-on');
+    var lastLog = uiLog[uiLog.length - 1];
+    if (lastLog && lastLog.kind === 'play' && lastLog.head.indexOf(NAMES[id]) === 0) avEl.classList.add('fx-actor');
+    ident.appendChild(avEl);
     var nameWrap = document.createElement('span');
     nameWrap.innerHTML = '<span class="pname">' + escapeHtml(NAMES[id]) + '</span> <span class="ptitle">' + escapeHtml(per.title) + '</span>';
     ident.appendChild(nameWrap);
@@ -1649,6 +1728,8 @@
     Motion.applyMetricClasses(el);
   }
 
+  var prevStageHead = null;
+  var prevEvHead = null;
   function renderStage() {
     var stage = document.getElementById('stage');
     var last = uiLog[uiLog.length - 1];
@@ -1659,11 +1740,24 @@
         : '🏆 勝者: ' + NAMES[game.state.winner];
       stage.classList.remove('is-ev');
       stage.innerHTML = '<div class="head">' + escapeHtml(endText) + '</div><div class="latest">' + escapeHtml(last ? last.text : '') + '</div>';
+      prevStageHead = endText;
     } else if (last) {
       var headCls = last.ev ? ' ev' : (last.kind === 'negate' ? ' neg' : '');
       stage.classList.toggle('is-ev', !!last.ev);
       stage.innerHTML = '<div class="head' + headCls + '">' + escapeHtml(last.head) + '</div>' +
         '<div class="latest">' + escapeHtml(prev ? prev.text : '') + '</div>';
+      var headEl = stage.querySelector('.head');
+      if (headEl && last.head !== prevStageHead) headEl.classList.add('fx-head-in');
+      prevStageHead = last.head;
+      if (last.ev && last.head !== prevEvHead) {
+        prevEvHead = last.head;
+        var flash = document.getElementById('flash');
+        if (flash && Motion.getMode() === 'normal') {
+          flash.classList.remove('fx-flash');
+          void flash.offsetWidth;
+          flash.classList.add('fx-flash');
+        }
+      }
     } else {
       stage.classList.remove('is-ev');
       stage.innerHTML = '<div class="head">障害発生。対応を開始してください。</div><div class="latest"></div>';
@@ -1678,6 +1772,7 @@
     lastMetrics = currMetrics;
 
     renderShared();
+    Motion.spawnFloaters();
     renderPanel('B');
     renderPanel('C');
     renderPanel('A');
