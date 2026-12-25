@@ -19,40 +19,62 @@
   .bar { width: 74px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.15); overflow: hidden; }
   .bar > div { height: 100%; border-radius: 4px; transition: width .3s; }
   .prov { background: #3f7fbf; color: #fff; border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 700; }
+  #stage { background: rgba(255,215,94,.10); border: 1px solid rgba(255,215,94,.35); border-radius: 10px; padding: 5px 10px; min-height: 40px; }
+  #stage .head { font-size: 14px; font-weight: 800; color: #ffd75e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #stage .head.ev { color: #ff9d5c; }
+  #stage .latest { font-size: 11px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .panel { background: rgba(255,255,255,.06); border-radius: 10px; padding: 6px 10px; font-size: 12px; line-height: 1.45;
            border-left: 4px solid #888; }
   .panel.B { border-left-color: #5ea2ff; } .panel.C { border-left-color: #6fd598; } .panel.A { border-left-color: #ffd75e; }
   .panel.me { background: rgba(255,215,94,.09); }
-  .prow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .prow { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .avatar { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+            font-weight: 800; font-size: 13px; color: #0b141f; flex: 0 0 auto; }
+  .avatar.B { background: #5ea2ff; } .avatar.C { background: #6fd598; } .avatar.A { background: #ffd75e; }
   .pname { font-weight: 800; font-size: 13px; }
+  .ptitle { font-size: 10px; opacity: .75; }
+  .line { font-size: 11px; opacity: .95; font-style: italic; }
   .score { font-size: 16px; font-weight: 800; color: #ffd75e; }
   .chip { background: rgba(255,255,255,.12); border-radius: 6px; padding: 0 6px; font-size: 11px; }
   .chip.resp { background: rgba(255,110,110,.25); }
   .mode { background: #5ea2ff; color: #0b141f; border-radius: 6px; padding: 0 6px; font-size: 11px; font-weight: 700; }
   .mode.panic { background: #ff6e6e; color: #fff; } .mode.greedy { background: #ffd75e; }
-  .fields { opacity: .85; font-size: 11px; }
+  .fields { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; align-items: center; }
+  .fchip { background: rgba(255,255,255,.14); border-radius: 6px; padding: 0 6px; font-size: 11px; }
+  .fchip.empty { background: transparent; border: 1px dashed rgba(255,255,255,.35); color: rgba(255,255,255,.5); }
   .pips { letter-spacing: 1px; color: #ffd75e; font-size: 11px; }
   #my-hand { display: flex; gap: 6px; overflow-x: auto; padding: 5px 0 2px; }
   .card { background: #fdfdf8; color: #222; border-radius: 9px; flex: 0 0 auto; width: 96px; min-height: 76px;
           display: flex; flex-direction: column; text-align: left; font-size: 12px; font-weight: 700; cursor: pointer;
           border-top: 5px solid #888; user-select: none; padding: 5px 6px; position: relative; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
   .card.tA { border-top-color: #2aa198; } .card.tB { border-top-color: #7d5ba6; } .card.tC { border-top-color: #d97b29; }
-  .card .nm { line-height: 1.25; }
+  .card .badge { align-self: flex-start; font-size: 9px; font-weight: 800; border-radius: 4px; padding: 0 4px; color: #fff; background: #888; }
+  .card.tA .badge { background: #2aa198; } .card.tB .badge { background: #7d5ba6; } .card.tC .badge { background: #d97b29; }
+  .card .badge.ur { background: #c9a227; color: #222; }
+  .card .nm { line-height: 1.25; margin-top: 2px; }
   .card small { font-size: 9.5px; font-weight: 400; opacity: .8; line-height: 1.3; margin-top: 3px; }
   .card .cost { position: absolute; top: -7px; right: -4px; background: #ffd75e; color: #222; border-radius: 50%;
                 width: 19px; height: 19px; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center;
                 box-shadow: 0 1px 3px rgba(0,0,0,.4); }
   .card:active { transform: translateY(1px); }
+  .card.selected { outline: 3px solid #ffd75e; }
   .card.unplayable { opacity: .45; }
   .controls { display: flex; gap: 8px; align-items: center; }
   button { background: #ffd75e; border: 0; border-radius: 9px; padding: 10px 18px; font-size: 15px; font-weight: 700; cursor: pointer; }
   button.ghost { background: rgba(255,255,255,.12); color: #eef2f5; font-weight: 400; }
   button:disabled { opacity: .4; cursor: default; }
   #status { font-size: 12px; }
-  #ticker { font-size: 12px; opacity: .95; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 16px; }
-  #ticker .ev { color: #ff9d5c; font-weight: 700; }
   details { font-size: 11px; opacity: .85; }
-  details #log { white-space: pre-line; max-height: 30dvh; overflow-y: auto; }
+  details #log { white-space: pre-line; max-height: 26dvh; overflow-y: auto; }
+  #detail { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 20; background: #fdfdf8; color: #222;
+            border-radius: 12px; padding: 10px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.55); display: none; }
+  #detail.open { display: block; }
+  #detail .dname { font-size: 15px; font-weight: 800; }
+  #detail .deffect { font-size: 12px; margin-top: 2px; }
+  #detail .dflavor { font-size: 11px; opacity: .7; font-style: italic; margin-top: 3px; }
+  #detail .drow { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  #detail button.play { background: #c9a227; padding: 8px 20px; font-size: 14px; }
+  #detail button.close { background: rgba(0,0,0,.08); color: #222; padding: 8px 14px; font-size: 13px; font-weight: 400; }
 </style>
 </head>
 <body>
@@ -62,6 +84,7 @@
 </header>
 <div id="banner"></div>
 <div id="shared"></div>
+<div id="stage"><div class="head">障害発生。対応を開始してください。</div><div class="latest"></div></div>
 <div class="panel B" id="panel-B"></div>
 <div class="panel C" id="panel-C"></div>
 <div class="panel A me" id="panel-A"></div>
@@ -70,8 +93,8 @@
   <button id="restart" class="ghost">最初から</button>
   <span id="status"></span>
 </div>
-<div id="ticker"></div>
 <details><summary>対戦ログ</summary><div id="log"></div></details>
+<div id="detail"></div>
 
 <script src="engine/engine.js"></script>
 <script src="engine/cpu.js"></script>
@@ -80,6 +103,27 @@
 <script>
 (function () {
   var NAMES = { A: 'あなた（旧行A派）', B: '旧行B派', C: '旧行C派' };
+  var PERSONA = {
+    A: { initial: 'A', title: '現場上がりの統合推進派', creed: '直すのが先。話はそれからだ。' },
+    B: { initial: 'B', title: '本部育ちのエリート', creed: '銀行は信用でできている。' },
+    C: { initial: 'C', title: '日和見の古株', creed: '嵐が過ぎるのを待つのも仕事だ。' },
+  };
+  var LINES = {
+    B: {
+      start: '障害対応は、我々が主導する。',
+      greedy: '信用は十分ある。今は差をつける時だ。',
+      titfortat: 'やられたら、やり返す。それが公平というものだ。',
+      panic: '信用が……！ まず復旧だ、話は後だ！',
+      win: 'やはり本流は我々だ。',
+      lose: 'こんなはずでは……。',
+    },
+    C: {
+      start: 'まあ、様子を見ようじゃないか。',
+      hot: 'これは長引きそうだな……。',
+      win: '終わってみれば、この通りだ。',
+      lose: '潮目を読み違えたか……。',
+    },
+  };
   var TEXT = {
     A1: '次の障害イベントを無効化', A2: '障害度-3（翌ターン+1）', A3: '暫定稼働を開始・貢献+1',
     A4: '障害度-4・責任+1（1回限り）', A5: '障害度-1・次の発言力-1', A6: '障害度-3・貢献+2',
@@ -91,8 +135,21 @@
     C1: '信用+2・次の発言力-2', C2: '信用+1・責任+1（照会も防ぐ）', C3: '信用+1',
     C4: '場札 対外対応を積む', C5: '首位の影響力-2', C6: '信用+2（3ターンで直らなければ信用-3）'
   };
+  var FLAVOR = {
+    A1: '原因が分かるまで、誰も帰れない。', A2: '昨日の状態に戻す。それが一番速い。', A3: '完全でなくていい。まず、動かす。',
+    A4: '高い。だが今は時間のほうが高くつく。', A5: 'システムが止まっても、銀行は止まれない。', A6: '旧行の癖は、旧行の人間が一番知っている。',
+    A7: '全部止めて、全部入れ直す。覚悟の再起動。', A8: '今度こそ、直す。二度と壊れないように。',
+    B1: 'うちの行の名前は、まだ看板に残っている。', B2: '話は会議の前に、だいたい決まっている。', B3: 'で、責任者はどなたですか。',
+    B4: 'その件は、当部門の所管外ですので。', B5: '決裁が下りるまで、現場は待つしかない。', B6: '公平にやりましょう。全員、等しく。',
+    B7: '経営層のご意向は、重い。', B8: '議事録は、後から整えるものだ。', B9: '部分最適の時代は終わった。……建前では。',
+    B10: '頭取が替われば、空気も替わる。', B11: '名前と顔が一致する。それが人脈だ。',
+    C1: '謝る順番にも、作法がある。', C2: '報告は早く、正しく、短く。', C3: 'お客様には、まず一報を。',
+    C4: '一字一句が、明日の見出しになる。', C5: 'よそは、通常営業らしいですよ。', C6: '見込みを言った以上、守らなければならない。'
+  };
+  var TYPE_LABEL = { A: '復旧', B: '派閥', C: '対外' };
   var game = null;
   var busy = false;
+  var selectedUid = null;
 
   function newGame() {
     game = CardBattleEngine.createGame({
@@ -103,34 +160,65 @@
     });
     game.start();
     busy = false;
+    selectedUid = null;
+    closeDetail();
     render();
   }
 
   function score(p) { return p.resources.contrib + p.resources.inf - p.resources.resp * 2; }
 
+  function bMode() {
+    var credit = game.state.shared.resources.credit;
+    if (credit >= 7) return 'greedy';
+    if (credit >= 4) return 'titfortat';
+    return 'panic';
+  }
+
   function modeChip(id) {
     if (id === 'C') return '<span class="mode">日和見</span>';
     if (id !== 'B') return '';
-    var credit = game.state.shared.resources.credit;
-    if (credit >= 7) return '<span class="mode greedy">強欲モード</span>';
-    if (credit >= 4) return '<span class="mode">しっぺ返しモード</span>';
+    var m = bMode();
+    if (m === 'greedy') return '<span class="mode greedy">強欲モード</span>';
+    if (m === 'titfortat') return '<span class="mode">しっぺ返しモード</span>';
     return '<span class="mode panic">パニック（復旧最優先）</span>';
+  }
+
+  function lineFor(id) {
+    if (game.state.over) {
+      if (game.state.winner === id) return LINES[id] && LINES[id].win;
+      if (game.state.winner === 'all-lose') return LINES[id] && LINES[id].lose;
+      return LINES[id] && LINES[id].lose;
+    }
+    if (id === 'B') {
+      if (game.state.turn <= 1) return LINES.B.start;
+      return LINES.B[bMode()];
+    }
+    if (id === 'C') {
+      return game.state.shared.resources.severity >= 15 ? LINES.C.hot : LINES.C.start;
+    }
+    return '';
   }
 
   function playerPanel(id) {
     var p = game.playerById(id);
     var el = document.getElementById('panel-' + id);
-    var fields = p.zones.field.map(function (c) { return '《' + game.cardDefs[c.defId].name + '》'; }).join(' ') || 'なし';
+    var per = PERSONA[id];
+    var chips = p.zones.field.map(function (c) { return '<span class="fchip">《' + game.cardDefs[c.defId].name + '》</span>'; }).join('');
+    if (!chips) chips = '<span class="fchip empty">場は空</span>';
     var pips = '';
     for (var i = 0; i < Math.min(p.resources.energy, 10); i++) pips += '●';
-    var html = '<div class="prow"><span class="pname">' + NAMES[id] + '</span>' + modeChip(id) +
+    var line = lineFor(id);
+    var html = '<div class="prow"><span class="avatar ' + id + '">' + per.initial + '</span>' +
+      '<span><span class="pname">' + NAMES[id] + '</span> <span class="ptitle">' + per.title + '</span></span>' + modeChip(id) +
       '<span class="score">' + score(p) + '</span>' +
       '<span class="chip">貢献 ' + p.resources.contrib + '</span>' +
       '<span class="chip">影響力 ' + p.resources.inf + '</span>' +
       '<span class="chip resp">責任 ' + p.resources.resp + '</span>' +
       '<span class="pips" title="発言力">' + pips + '</span><span>発言力 ' + p.resources.energy + '</span>' +
       (id === 'A' ? '' : '<span>手札 ' + p.zones.hand.length + '枚</span>') +
-      '</div><div class="fields">場: ' + fields + '</div>';
+      '</div>' +
+      (line ? '<div class="line">「' + line + '」</div>' : '<div class="line">信条：' + per.creed + '</div>') +
+      '<div class="fields">' + chips + '</div>';
     if (id === 'A') html += '<div id="my-hand"></div>';
     el.innerHTML = html;
     if (id === 'A') {
@@ -139,12 +227,26 @@
         var def = game.cardDefs[c.defId];
         var costN = def.cost ? def.cost.amount : 0;
         var card = document.createElement('div');
-        card.className = 'card t' + def.type + (costN > p.resources.energy ? ' unplayable' : '');
-        card.innerHTML = '<span class="cost">' + costN + '</span><span class="nm">' + def.name + '</span><small>' + (TEXT[def.id] || '') + '</small>';
-        card.addEventListener('click', function () { playMine(c); });
+        card.className = 'card t' + def.type + (costN > p.resources.energy ? ' unplayable' : '') + (selectedUid === c.uid ? ' selected' : '');
+        card.innerHTML = '<span class="cost">' + costN + '</span>' +
+          '<span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span>' +
+          '<span class="nm">' + def.name + '</span><small>' + (TEXT[def.id] || '') + '</small>';
+        card.addEventListener('click', function () { selectCard(c); });
         hand.appendChild(card);
       });
     }
+  }
+
+  function logLines() {
+    return game.state.log.map(function (e) {
+      if (e.type === 'play') {
+        var def = game.cardDefs[e.card];
+        if (def && def.type === 'D') return { ev: true, head: '⚡ 障害イベント 《' + def.name + '》 発生！', text: '⚡ 障害イベント 《' + def.name + '》' };
+        return { ev: false, head: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》 を発動！', text: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》' };
+      }
+      if (e.type === 'end') return { ev: false, head: '対戦終了', text: '対戦終了' };
+      return null;
+    }).filter(Boolean);
   }
 
   function render() {
@@ -167,24 +269,44 @@
     document.getElementById('status').textContent = game.state.over ? '' :
       (game.currentPlayer().id === 'A' ? 'あなたの番です' : NAMES[game.currentPlayer().id] + 'の番です');
     document.getElementById('end-turn').disabled = busy || game.state.over || game.currentPlayer().id !== 'A';
-    var lines = game.state.log.map(function (e) {
-      if (e.type === 'play') {
-        var def = game.cardDefs[e.card];
-        if (def && def.type === 'D') return { ev: true, text: '⚡ 障害イベント 《' + def.name + '》' };
-        return { ev: false, text: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》' };
-      }
-      if (e.type === 'end') return { ev: false, text: '対戦終了' };
-      return null;
-    }).filter(Boolean);
+    var lines = logLines();
     var last = lines[lines.length - 1];
-    document.getElementById('ticker').innerHTML = last ? (last.ev ? '<span class="ev">' + last.text + '</span>' : last.text) : '';
+    var stage = document.getElementById('stage');
+    if (game.state.over) {
+      stage.innerHTML = '<div class="head">' + banner.textContent + '</div><div class="latest">' + (last ? last.text : '') + '</div>';
+    } else if (last) {
+      stage.innerHTML = '<div class="head' + (last.ev ? ' ev' : '') + '">' + last.head + '</div><div class="latest">' + (lines.length > 1 ? lines[lines.length - 2].text : '') + '</div>';
+    }
     document.getElementById('log').textContent = lines.map(function (l) { return l.text; }).slice(-12).join('\n');
+    if (selectedUid) {
+      var still = game.playerById('A').zones.hand.some(function (c) { return c.uid === selectedUid; });
+      if (!still) closeDetail();
+    }
   }
 
-  function playMine(instance) {
+  function selectCard(instance) {
     if (busy || game.state.over || game.currentPlayer().id !== 'A') return;
-    var r = game.playCard('A', instance.uid);
-    if (r.ok) render();
+    selectedUid = instance.uid;
+    var def = game.cardDefs[instance.defId];
+    var d = document.getElementById('detail');
+    d.innerHTML = '<span class="dname">《' + def.name + '》</span> ' +
+      '<span style="font-size:11px;opacity:.7">' + (def.id === 'B10' ? 'UR・' : '') + TYPE_LABEL[def.type] + '／コスト ' + (def.cost ? def.cost.amount : 0) + '</span>' +
+      '<div class="deffect">' + (TEXT[def.id] || '') + '</div>' +
+      '<div class="dflavor">「' + (FLAVOR[def.id] || '') + '」</div>' +
+      '<div class="drow"><button class="play" id="d-play">発動</button><button class="close" id="d-close">閉じる</button></div>';
+    d.className = 'open';
+    document.getElementById('d-play').addEventListener('click', function () {
+      var r = game.playCard('A', instance.uid);
+      if (r.ok) { closeDetail(); selectedUid = null; render(); }
+    });
+    document.getElementById('d-close').addEventListener('click', function () { selectedUid = null; closeDetail(); render(); });
+    render();
+  }
+
+  function closeDetail() {
+    var d = document.getElementById('detail');
+    d.className = '';
+    d.innerHTML = '';
   }
 
   function cpuTurn(id, done) {
@@ -203,6 +325,8 @@
   function endTurn() {
     if (busy || game.state.over) return;
     busy = true;
+    selectedUid = null;
+    closeDetail();
     game.advancePhase();
     render();
     if (game.state.over) { busy = false; render(); return; }
