@@ -5,51 +5,47 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>メガバンク障害対応カードバトル</title>
 <style>
-  body { font-family: system-ui, sans-serif; background: #14202e; color: #eef2f5; margin: 0; padding: 16px; }
-  h1 { font-size: 20px; margin: 0 0 4px; }
-  .sub { opacity: .85; font-size: 13px; margin-bottom: 12px; line-height: 1.6; }
-  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-  .panel { background: rgba(255,255,255,.07); border-radius: 10px; padding: 10px 12px; margin: 8px 0; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body { font-family: system-ui, sans-serif; background: #14202e; color: #eef2f5; margin: 0;
+         height: 100dvh; display: flex; flex-direction: column; overflow: hidden; padding: 8px; gap: 6px; }
+  h1 { font-size: 15px; margin: 0; }
+  .sub { opacity: .8; font-size: 11px; }
+  #banner { font-size: 16px; font-weight: 800; color: #ffd75e; min-height: 20px; }
+  #shared { font-size: 14px; font-weight: 700; background: rgba(255,255,255,.08); border-radius: 8px; padding: 6px 10px; }
+  .panel { background: rgba(255,255,255,.07); border-radius: 8px; padding: 6px 10px; font-size: 12px; line-height: 1.5; }
   .panel.me { outline: 2px solid #ffd75e; }
-  .card { background: #fdfdf8; color: #222; border-radius: 8px; width: 104px; min-height: 74px;
+  .pname { font-weight: 700; }
+  #my-hand { display: flex; gap: 6px; overflow-x: auto; padding: 4px 0 2px; }
+  .card { background: #fdfdf8; color: #222; border-radius: 8px; flex: 0 0 auto; width: 92px; min-height: 62px;
           display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
-          font-size: 13px; font-weight: 700; cursor: pointer; border: 2px solid transparent; user-select: none; padding: 4px; }
+          font-size: 12px; font-weight: 700; cursor: pointer; border: 2px solid transparent; user-select: none; padding: 4px; }
   .card small { font-size: 10px; font-weight: 400; opacity: .75; }
-  .card:hover { border-color: #ffd75e; }
-  .card.back { background: #274b6d; color: #cfe3f5; cursor: default; width: 40px; min-height: 56px; }
-  .card.mini { width: 84px; min-height: 48px; font-size: 11px; cursor: default; }
-  .card.field { background: #ffe9a8; }
+  .card:active { border-color: #ffd75e; }
+  .controls { display: flex; gap: 8px; align-items: center; }
   button { background: #ffd75e; border: 0; border-radius: 8px; padding: 10px 18px; font-size: 15px; cursor: pointer; }
   button:disabled { opacity: .4; cursor: default; }
-  #log { font-size: 12px; opacity: .9; white-space: pre-line; max-height: 160px; overflow-y: auto; }
-  #banner { font-size: 20px; font-weight: 800; color: #ffd75e; margin: 8px 0; min-height: 26px; }
-  .shared { font-size: 16px; font-weight: 700; }
-  .pname { font-weight: 700; }
+  #status { font-size: 12px; }
+  #ticker { font-size: 12px; opacity: .9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 16px; }
+  details { font-size: 11px; opacity: .85; }
+  details #log { white-space: pre-line; max-height: 30dvh; overflow-y: auto; }
 </style>
 </head>
 <body>
 <h1>メガバンク障害対応カードバトル</h1>
-<div class="sub">
-  システムは統合された。派閥は統合されていない。<br>
-  あなたは旧行A派。障害を直せば貢献が貯まりますが、主担当には責任が集まり、他派閥から足を引っ張られます。
-  信用が0になると全員敗北。スコア＝貢献＋影響力−責任×2。
-</div>
-
+<div class="sub">システムは統合された。派閥は統合されていない。信用0で全員敗北。スコア＝貢献＋影響力−責任×2</div>
 <div id="banner"></div>
-
-<div class="panel shared" id="shared"></div>
-
+<div id="shared"></div>
 <div class="panel" id="panel-B"></div>
 <div class="panel" id="panel-C"></div>
 <div class="panel me" id="panel-A"></div>
-
-<div class="row">
+<div class="controls">
   <button id="end-turn">ターン終了</button>
   <button id="restart">最初から</button>
   <span id="status"></span>
 </div>
-
-<div class="panel"><div id="log"></div></div>
+<div id="ticker"></div>
+<details><summary>対戦ログ</summary><div id="log"></div></details>
 
 <script src="engine/engine.js"></script>
 <script src="engine/cpu.js"></script>
@@ -60,7 +56,6 @@
   var NAMES = { A: 'あなた（旧行A派）', B: '旧行B派', C: '旧行C派' };
   var game = null;
   var busy = false;
-  var lastEvent = '';
 
   function newGame() {
     game = CardBattleEngine.createGame({
@@ -71,7 +66,6 @@
     });
     game.start();
     busy = false;
-    lastEvent = '';
     render();
   }
 
@@ -84,11 +78,8 @@
     var html = '<span class="pname">' + NAMES[id] + '</span>　スコア ' + score(p) +
       '（貢献 ' + p.resources.contrib + ' / 影響力 ' + p.resources.inf + ' / 責任 ' + p.resources.resp + '）' +
       '　発言力 ' + p.resources.energy + '　場: ' + fields;
-    if (id === 'A') {
-      html += '<div class="row" style="margin-top:8px" id="my-hand"></div>';
-    } else {
-      html += '　手札 ' + p.zones.hand.length + '枚';
-    }
+    if (id === 'A') html += '<div id="my-hand"></div>';
+    else html += '　手札 ' + p.zones.hand.length + '枚';
     el.innerHTML = html;
     if (id === 'A') {
       var hand = document.getElementById('my-hand');
@@ -107,7 +98,7 @@
     var s = game.state.shared.resources;
     document.getElementById('shared').textContent =
       '信用 ' + s.credit + '　障害度 ' + s.severity + '　ラウンド ' + Math.min(game.state.turn, 12) + ' / 12' +
-      (s.provisional ? '　【暫定稼働中】' : '') + (lastEvent ? '　直近の障害: ' + lastEvent : '');
+      (s.provisional ? '　【暫定稼働中】' : '');
     playerPanel('B'); playerPanel('C'); playerPanel('A');
     var banner = document.getElementById('banner');
     if (game.state.over) {
@@ -117,13 +108,13 @@
     document.getElementById('status').textContent = game.state.over ? '' :
       (game.currentPlayer().id === 'A' ? 'あなたの番です' : NAMES[game.currentPlayer().id] + 'の番です');
     document.getElementById('end-turn').disabled = busy || game.state.over || game.currentPlayer().id !== 'A';
-    var lines = game.state.log.slice(-40).map(function (e) {
+    var lines = game.state.log.map(function (e) {
       if (e.type === 'play') return NAMES[e.player] + ' が 《' + game.cardDefs[e.card].name + '》';
-      if (e.type === 'environment.play') { lastEvent = game.cardDefs[e.card].name; return '⚠ 障害発生 《' + lastEvent + '》'; }
       if (e.type === 'end') return '対戦終了';
       return '';
     }).filter(Boolean);
-    document.getElementById('log').textContent = lines.slice(-10).join('\n');
+    document.getElementById('ticker').textContent = lines.length ? lines[lines.length - 1] : '';
+    document.getElementById('log').textContent = lines.slice(-12).join('\n');
   }
 
   function playMine(instance) {
@@ -136,12 +127,11 @@
     var count = 0;
     function step() {
       if (game.state.over || count++ >= 12) { done(); return; }
-      var profile = MegabankRules.cpuProfiles[id];
-      var choice = CardBattleCpu.choosePlay(game, id, profile);
+      var choice = CardBattleCpu.choosePlay(game, id, MegabankRules.cpuProfiles[id]);
       if (!choice) { done(); return; }
       game.playCard(id, choice.uid);
       render();
-      setTimeout(step, 500);
+      setTimeout(step, 450);
     }
     step();
   }
@@ -149,16 +139,16 @@
   function endTurn() {
     if (busy || game.state.over) return;
     busy = true;
-    game.advancePhase(); // -> B
+    game.advancePhase();
     render();
     if (game.state.over) { busy = false; render(); return; }
     cpuTurn('B', function () {
       if (game.state.over) { busy = false; render(); return; }
-      game.advancePhase(); // -> C
+      game.advancePhase();
       render();
       cpuTurn('C', function () {
         if (game.state.over) { busy = false; render(); return; }
-        game.advancePhase(); // -> A (disaster fires)
+        game.advancePhase();
         busy = false;
         render();
       });
