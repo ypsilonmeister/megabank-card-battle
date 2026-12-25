@@ -850,6 +850,13 @@
   .card-art { position: relative; overflow: hidden; }
   .card-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
   .fcard-art { background-size: cover; background-position: center; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
+
+  /* ===== Uniform hand-card heights ===== */
+  #my-hand { align-items: stretch; }
+  #my-hand .card { height: 204px; display: flex; flex-direction: column; overflow: hidden; }
+  #my-hand .card .card-flavor { margin-top: auto; }
+  @media (max-height: 860px) { #my-hand .card { height: 170px; } }
+  @media (max-height: 780px) { #my-hand .card { height: 150px; } }
 </style>
 </head>
 <body>
