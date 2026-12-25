@@ -132,4 +132,13 @@ assert.ok(g.state.log.some(function (e) { return e.resource === 'credit' && e.fr
   assert.strictEqual(g.playerById('A').resources.resp, 0, 'B4 net -2 from resp 1');
   assert.strictEqual(g.state.shared.resources.credit, creditBefore - 1, 'B4 credit -1');
 }
+// B4: net responsibility -2 with the credit link, never turning into an increase at the floor
+[[0, 0], [1, 0], [2, 0], [5, 3]].forEach(function (c) {
+  const g4 = fresh(1);
+  const p4 = g4.playerById('A');
+  g4.setResource(p4, 'resp', c[0]);
+  play(g4, 'B4');
+  assert.strictEqual(p4.resources.resp, c[1], 'B4 from resp ' + c[0]);
+});
+
 console.log('rule checks ok');

@@ -346,26 +346,26 @@
     transform: none !important;
   }
 
-  /* Floating delta pills (jinken-style: the change itself is shown, not just the new value) */
+  /* Delta chips (jinken-style: the change itself is shown, not just the new value).
+     Docked in a reserved row of the stage so they never cover portraits or hand counts. */
   #fx-layer {
-    position: fixed; left: 50%; top: 118px; transform: translateX(-50%);
-    display: flex; flex-direction: column; align-items: center; gap: 5px;
-    pointer-events: none; z-index: 60;
+    display: flex; flex-wrap: nowrap; justify-content: safe center; gap: 4px;
+    height: 17px; overflow: hidden; pointer-events: none;
   }
   .fx-pill {
-    padding: 5px 16px; border-radius: 999px; font-weight: 900; font-size: 16px;
-    color: #fff; background: #444; border: 2px solid rgba(255,255,255,.65);
-    box-shadow: 0 6px 18px rgba(0,0,0,.55); white-space: nowrap;
+    flex: 0 0 auto; padding: 0 7px; border-radius: 999px; font-weight: 800;
+    font-size: 11px; line-height: 15px; color: #fff; background: #444;
+    border: 1px solid rgba(255,255,255,.65); white-space: nowrap;
     animation: fxPill 2.6s ease-out forwards;
   }
   .fx-pill.good { background: #14532d; border-color: #6fd598; }
   .fx-pill.bad { background: #5c1618; border-color: #f0a5a5; }
   .fx-pill.note { background: #5a4a12; border-color: #ffd75e; }
   @keyframes fxPill {
-    0% { opacity: 0; transform: translateY(10px) scale(.85); }
-    15% { opacity: 1; transform: translateY(0) scale(1); }
-    70% { opacity: 1; }
-    100% { opacity: 0; transform: translateY(-24px) scale(1); }
+    0% { opacity: 0; transform: translateY(5px); }
+    15% { opacity: 1; transform: translateY(0); }
+    75% { opacity: 1; }
+    100% { opacity: 0; }
   }
   #flash {
     position: fixed; inset: 0; pointer-events: none; z-index: 55; opacity: 0;
@@ -915,6 +915,17 @@
     #my-hand .card-art { height: 46px; }
   }
 
+  /* ===== Stage: one previous line, one line high (the chip row takes the other) ===== */
+  #stage .latest { white-space: nowrap; text-overflow: ellipsis; max-height: 16px; min-height: 15px; }
+  @media (max-width: 639px) { #stage { padding: 4px 8px; } }
+
+  /* ===== Detail sheet placement (set by placeDetail) ===== */
+  #detail { overflow-y: auto; }
+  #detail.tight.open { flex-direction: row; align-items: center; }
+  #detail.tight .zoom-card { width: 46%; min-height: 0; }
+  #detail.tight .zoom-card .card-art, #detail.tight .zoom-card .card-flavor { display: none; }
+  #detail.tight .zoom-side { width: auto; }
+
   /* ===== Event art banner in the battle bar ===== */
   #stage .stage-art {
     display: block; width: 100%; height: 62px; object-fit: cover;
@@ -944,7 +955,10 @@
     <div class="panel C" id="panel-C"></div>
   </div>
   <div id="battlebar">
-    <div id="stage"><div class="head">障害発生。対応を開始してください。</div><div class="latest"></div></div>
+    <div id="stage">
+      <div id="stage-body"><div class="head">障害発生。対応を開始してください。</div><div class="latest"></div></div>
+      <div id="fx-layer"></div>
+    </div>
     <div class="bb-actions">
       <button type="button" id="end-turn">ターン終了</button>
       <button type="button" id="log-btn" class="ghost">履歴</button>
@@ -960,7 +974,6 @@
 </div>
 
 <div id="flash"></div>
-<div id="fx-layer"></div>
 <div id="detail"></div>
 
 <dialog id="rules-modal" closedby="any" aria-labelledby="rules-title">
@@ -1374,7 +1387,7 @@
 
     var pendingFloaters = [];
     var FLOAT_LABELS = { 'shared:credit': '信用', 'shared:severity': '障害度' };
-    var NAMES_SHORT = { A: 'A派', B: 'B派', C: 'C派' };
+    var NAMES_SHORT = { A: 'A', B: 'B', C: 'C' };
     function floatLabel(key, delta) {
       var name = FLOAT_LABELS[key];
       if (!name) {
@@ -1389,16 +1402,15 @@
       if (!pendingFloaters.length) return;
       var layer = document.getElementById('fx-layer');
       if (!layer) { pendingFloaters = []; return; }
-      var items = pendingFloaters.slice(0, 4);
+      var items = pendingFloaters;
       pendingFloaters = [];
-      items.forEach(function (f, i) {
-        setTimeout(function () {
-          var pill = document.createElement('div');
-          pill.className = 'fx-pill ' + f.cls;
-          pill.textContent = f.text;
-          layer.appendChild(pill);
-          setTimeout(function () { pill.remove(); }, 2700);
-        }, i * 80);
+      // 新しいものを先頭（見える側）に入れる。あふれた分は切れるが、全件は履歴に残る
+      items.slice().reverse().forEach(function (f) {
+        var pill = document.createElement('div');
+        pill.className = 'fx-pill ' + f.cls;
+        pill.textContent = f.text;
+        layer.insertBefore(pill, layer.firstChild);
+        setTimeout(function () { pill.remove(); }, 2700);
       });
     }
 
@@ -1550,7 +1562,7 @@
   }
 
   function classifyDelayed(d) {
-    var e0 = d && d.effects && d.effects[0];
+    var e0 = d && d.effects && d.effects.filter(function (e) { return e.op === 'flow.branch'; })[0];
     if (e0 && e0.op === 'flow.branch' && e0.if && e0.if.resource === 'severity') {
       var then0 = e0.then && e0.then[0];
       var penalty = (then0 && then0.amount) ? Math.abs(then0.amount) : 3;
@@ -1576,6 +1588,104 @@
     return m;
   }
 
+  // ---- 増減の記録（対戦ログ用） ----
+  // エンジンの resource ログ（from → to）を、手番の外の変化は原因ごとにまとめて文章にする。
+  var CHANGE_LABELS = { resp: '責任', contrib: '貢献', inf: '影響力' };
+  var SHARED_LABELS = { credit: '信用', severity: '障害度' };
+
+  // before: captureMetrics() の値（entries を適用する前）。呼び出し側のために書き換える。
+  function describeChanges(before, entries) {
+    var first = {};
+    var order = [];
+    var scoreBefore = { A: before['A:score'], B: before['B:score'], C: before['C:score'] };
+    entries.forEach(function (e) {
+      if (e.type !== 'resource') return;
+      var shared = e.owner === 'shared';
+      if (!(shared ? SHARED_LABELS : CHANGE_LABELS)[e.resource]) return;
+      var key = e.owner + ':' + e.resource;
+      if (!first[key]) { first[key] = { from: e.from, to: e.to }; order.push(key); }
+      first[key].to = e.to;
+      before[key] = e.to;
+    });
+    var parts = [];
+    ['A', 'B', 'C'].forEach(function (id) {
+      var list = order.filter(function (key) { return key.indexOf(id + ':') === 0 && first[key].from !== first[key].to; })
+        .map(function (key) { return CHANGE_LABELS[key.split(':')[1]] + ' ' + first[key].from + '→' + first[key].to; });
+      var sc = before[id + ':contrib'] + before[id + ':inf'] - before[id + ':resp'] * 2;
+      before[id + ':score'] = sc;
+      if (sc !== scoreBefore[id]) list.push('得点 ' + scoreBefore[id] + '→' + sc);
+      if (list.length) parts.push(id + '派 ' + list.join('・'));
+    });
+    order.forEach(function (key) {
+      if (key.indexOf('shared:') === 0 && first[key].from !== first[key].to) {
+        parts.push(SHARED_LABELS[key.split(':')[1]] + ' ' + first[key].from + '→' + first[key].to);
+      }
+    });
+    entries.forEach(function (e) {
+      if (e.type === 'note' && e.note === 'C4') parts.push('《お詫び文の推敲》が信用の減少を1点防いだ（' + NAMES[e.player] + '）');
+    });
+    return parts.join(' ／ ');
+  }
+
+  // entries を 'cause' の目印で区切る。'phase' 以降（新しい手番の処理）は post: true。
+  function groupByCause(before, entries) {
+    var values = Object.assign({}, before);
+    var groups = [];
+    var post = false;
+    var current = { cause: null, player: null, turn: null, post: false, entries: [] };
+    function flush() {
+      var text = describeChanges(values, current.entries);
+      if (!text) return;
+      current.text = text;
+      if (current.turn == null) current.turn = current.entries[0].turn;
+      groups.push(current);
+    }
+    entries.forEach(function (e) {
+      if (e.type === 'cause' || e.type === 'phase') {
+        flush();
+        if (e.type === 'phase') post = true;
+        current = { cause: e.cause || null, player: e.player || null, turn: e.turn, post: post, entries: [] };
+      } else {
+        current.entries.push(e);
+      }
+    });
+    flush();
+    return groups;
+  }
+
+  function causeText(g) {
+    var who = g.player ? NAMES[g.player] : '';
+    switch (g.cause) {
+      case 'growth': return '🔺 ラウンド開始：障害度の自然増加';
+      case 'lead': return '📌 主担当への責任集中（' + who + '）';
+      case 'journalist': return '📰 記者対応なし';
+      case 'B1': return '🏷️ 《旧行の面子》（' + who + '）';
+      case 'B8': return '📝 《議事録の修正》が責任の増加を取り消し（' + who + '）';
+      case 'relapse': return '⏳ 《切り戻し》再発（' + who + '）';
+      case 'forecast': return '⏰ 《復旧見込みの公表》期限';
+      case 'event': return '⚡ 障害イベントの影響';
+      default: return '↕️ 増減';
+    }
+  }
+
+  // 手番の外で起きた変化を1件のログにする。minor は中央欄の見出しにしない。
+  function pushCauseEntry(g) {
+    var label = causeText(g);
+    uiLog.push({ ev: false, kind: 'change', minor: true, round: g.turn, head: label, text: label, changes: g.text });
+  }
+
+  function logText() {
+    var lines = [];
+    var round = null;
+    uiLog.forEach(function (l) {
+      var r = Math.min(l.round, 12);
+      if (r !== round) { round = r; lines.push('■ ラウンド ' + r); }
+      lines.push(l.text);
+      if (l.changes) lines.push('└ ' + l.changes);
+    });
+    return lines.join('\n');
+  }
+
   function hasState(p, id) {
     return p.states.some(function (st) { return st.id === id; });
   }
@@ -1584,7 +1694,7 @@
     var env = game.state.environment.zones;
     return {
       turn: game.state.turn,
-      relapse: game.state.players.filter(function (p) { return hasState(p, 'relapse'); }).map(function (p) { return p.id; }),
+      values: captureMetrics(),
       deckLen: env.deck.length,
       discardLen: env.discard.length,
       negateEvent: game.state.shared.resources.negateEvent,
@@ -1601,26 +1711,31 @@
     };
   }
 
-  function appendLogEntries(entries, targetId) {
+  // before を渡すと（カード発動時）、その発動で動いた値を発動のログに付ける。
+  function appendLogEntries(entries, targetId, before) {
+    var changes = before ? describeChanges(Object.assign({}, before), entries) : '';
+    var shielded = entries.filter(function (e) { return e.type === 'cause' && e.cause === 'B8'; });
     entries.forEach(function (e) {
       if (e.type === 'play') {
         var def = game.cardDefs[e.card];
         if (def && def.type === 'D') {
           uiLog.push({
-            ev: true, kind: 'event', evId: def.id,
+            ev: true, kind: 'event', evId: def.id, round: e.turn,
             head: '⚡ 障害イベント 《' + def.name + '》 発生！',
             text: '⚡ 障害イベント 《' + def.name + '》',
           });
         } else {
           var to = targetId && MegabankRules.needsTarget(def) ? ' → ' + NAMES[targetId] : '';
           uiLog.push({
-            ev: false, kind: 'play',
+            ev: false, kind: 'play', round: e.turn,
             head: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》 を発動！' + to,
-            text: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》' + to,
+            text: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》' + to +
+              shielded.map(function (s) { return '（' + NAMES[s.player] + 'の《議事録の修正》が責任の増加を取り消し）'; }).join(''),
+            changes: changes,
           });
         }
       } else if (e.type === 'end') {
-        uiLog.push({ ev: false, kind: 'end', head: '対戦終了', text: '対戦終了' });
+        uiLog.push({ ev: false, kind: 'end', round: e.turn, head: '対戦終了', text: '対戦終了' });
       }
     });
   }
@@ -1630,6 +1745,17 @@
     var phaseIdx = newLogs.findIndex(function (e) { return e.type === 'phase'; });
     var prePhase = phaseIdx === -1 ? newLogs : newLogs.slice(0, phaseIdx);
     var postPhase = phaseIdx === -1 ? [] : newLogs.slice(phaseIdx);
+    var groups = groupByCause(snap.values, newLogs);
+    var newRound = game.state.turn;
+    // 原因が一致する増減の文章を取り出す（取り出した分は二重に出さない）
+    function takeChanges(cause, player) {
+      var found = groups.filter(function (g) { return g.cause === cause && (!player || g.player === player); });
+      groups = groups.filter(function (g) { return found.indexOf(g) === -1; });
+      return found.map(function (g) { return g.text; }).join(' ／ ');
+    }
+    // ラウンド終了時の処理（期限の判定より先に起きる）
+    groups.filter(function (g) { return !g.post && g.cause !== 'forecast'; }).forEach(pushCauseEntry);
+    groups = groups.filter(function (g) { return g.post || g.cause === 'forecast'; });
 
     // Delayed effects消化ログ（実差分チェック）
     if (!isInit && snap.firingDelayed.length > 0 && !snap.over) {
@@ -1662,13 +1788,13 @@
               var actualLoss = Math.min(item.amount, remCreditLoss);
               remCreditLoss -= actualLoss;
               uiLog.push({
-                ev: true, kind: 'delayed',
+                ev: true, kind: 'delayed', round: snap.turn, changes: takeChanges('forecast'),
                 head: '⏰ 《復旧見込みの公表》期限：未収束のため信用-' + actualLoss,
                 text: '⏰ 《復旧見込みの公表》期限：未収束のため信用-' + actualLoss,
               });
             } else if (curSev === 0 && curCredit > 0) {
               uiLog.push({
-                ev: false, kind: 'delayed-ok',
+                ev: false, kind: 'delayed-ok', round: snap.turn,
                 head: '⏰ 《復旧見込みの公表》期限：収束済みのためペナルティなし',
                 text: '⏰ 《復旧見込みの公表》期限：収束済みのためペナルティなし',
               });
@@ -1678,18 +1804,12 @@
       }
     }
 
-    if (!isInit) {
-      snap.relapse.forEach(function (pid) {
-        if (!hasState(game.playerById(pid), 'relapse')) {
-          uiLog.push({ ev: true, kind: 'delayed',
-            head: '⏳ 《切り戻し》再発：障害度+1（' + NAMES[pid] + '）',
-            text: '⏳ 《切り戻し》再発：障害度+1（' + NAMES[pid] + '）' });
-        }
-      });
-    }
-
     // prePhase の終了ログ等を取り込む
     appendLogEntries(prePhase);
+
+    // ログは起きた順：自然増加 → 障害イベント → 再発・旧行の面子など
+    groups.filter(function (g) { return g.cause === 'growth'; }).forEach(pushCauseEntry);
+    groups = groups.filter(function (g) { return g.cause !== 'growth'; });
 
     // 障害イベント新規発生判定
     var env = game.state.environment.zones;
@@ -1715,7 +1835,7 @@
         }
         if (a1Negated) {
           uiLog.push({
-            ev: false, kind: 'negate',
+            ev: false, kind: 'negate', round: newRound,
             head: '🛡️ 障害イベント 《' + def.name + '》 を無効化（原因究明）',
             text: '🛡️ 《' + def.name + '》 無効化（原因究明）',
           });
@@ -1725,7 +1845,7 @@
           }
         } else if (c2AvoidedBy) {
           uiLog.push({
-            ev: false, kind: 'negate',
+            ev: false, kind: 'negate', round: newRound,
             head: '🛡️ 障害イベント 《' + def.name + '》 を回避（' + NAMES[c2AvoidedBy] + '・金融庁報告）',
             text: '🛡️ 《' + def.name + '》 回避（' + NAMES[c2AvoidedBy] + '・金融庁報告）',
           });
@@ -1736,7 +1856,7 @@
         } else {
           var effDesc = EVENT_TEXT[def.id] ? '（' + EVENT_TEXT[def.id] + '）' : '';
           uiLog.push({
-            ev: true, kind: 'event', evId: def.id,
+            ev: true, kind: 'event', evId: def.id, round: newRound, changes: takeChanges('event'),
             head: '⚡ 障害イベント 《' + def.name + '》 発生！' + effDesc,
             text: '⚡ 障害イベント 《' + def.name + '》' + effDesc,
           });
@@ -1749,6 +1869,12 @@
       }
     }
 
+    groups.forEach(function (g) {
+      if (g.cause !== 'relapse') { pushCauseEntry(g); return; }
+      var label = '⏳ 《切り戻し》再発：障害度+1（' + NAMES[g.player] + '）';
+      // 同じ手番に障害イベントがあれば、見出しはイベントに残す
+      uiLog.push({ ev: true, kind: 'delayed', minor: isNewEvent, round: g.turn, head: label, text: label, changes: g.text });
+    });
     appendLogEntries(postPhase);
 
     if (!isInit && !snap.over && game.state.over) {
@@ -1976,7 +2102,7 @@
     ident.className = 'pident';
     var avEl = PortraitManager.buildAvatar(id, '', true);
     if (!game.state.over && game.currentPlayer() && game.currentPlayer().id === id) avEl.classList.add('turn-on');
-    var lastLog = uiLog[uiLog.length - 1];
+    var lastLog = uiLog[headIndex()];
     if (lastLog && lastLog.kind === 'play' && lastLog.head.indexOf(NAMES[id]) === 0) avEl.classList.add('fx-actor');
     ident.appendChild(avEl);
     var nameWrap = document.createElement('span');
@@ -2033,21 +2159,30 @@
 
   var prevStageHead = null;
   var prevEvHead = null;
+  // 見出しにするログ（minor な増減だけの行は飛ばす）
+  function headIndex() {
+    for (var i = uiLog.length - 1; i >= 0; i--) if (!uiLog[i].minor) return i;
+    return uiLog.length - 1;
+  }
+
   function renderStage() {
-    var stage = document.getElementById('stage');
-    var last = uiLog[uiLog.length - 1];
-    var prev = uiLog.length > 1 ? uiLog[uiLog.length - 2] : null;
+    var stage = document.getElementById('stage-body');
+    var box = document.getElementById('stage');
+    var headAt = headIndex();
+    var last = uiLog[headAt];
     if (game.state.over) {
       var endText = game.state.winner === 'all-lose'
         ? '💥 共通敗北（信用の崩壊か、障害の放置です）'
         : '🏆 勝者: ' + NAMES[game.state.winner];
-      stage.classList.remove('is-ev');
+      box.classList.remove('is-ev');
       stage.innerHTML = '<div class="head">' + escapeHtml(endText) + '</div><div class="latest">' + escapeHtml(last ? last.text : '') + '</div>';
       prevStageHead = endText;
     } else if (last) {
       var headCls = last.ev ? ' ev' : (last.kind === 'negate' ? ' neg' : '');
-      stage.classList.toggle('is-ev', !!last.ev);
-      var recent = uiLog.slice(-2).reverse().map(function (l) { return escapeHtml(l.text); }).join('<br>');
+      box.classList.toggle('is-ev', !!last.ev);
+      // 見出しと同じ出来事は繰り返さず、ひとつ前の出来事だけを出す
+      var earlier = uiLog.slice(0, headAt).filter(function (l) { return !l.minor; });
+      var recent = earlier.length ? escapeHtml(earlier[earlier.length - 1].text) : '';
       var artHtml = (last.ev && last.evId)
         ? '<img class="stage-art" src="assets/events/' + last.evId + '.webp" alt="" onerror="this.style.display=\'none\'">'
         : '';
@@ -2066,7 +2201,7 @@
         }
       }
     } else {
-      stage.classList.remove('is-ev');
+      box.classList.remove('is-ev');
       stage.innerHTML = '<div class="head">障害発生。対応を開始してください。</div><div class="latest"></div>';
     }
   }
@@ -2091,12 +2226,14 @@
     if (tb) tb.textContent = game.state.over ? '対戦終了' : ('R ' + Math.min(game.state.turn, 12) + '/12 ・ ' + (game.currentPlayer().id === 'A' ? 'あなた' : NAMES[game.currentPlayer().id]) + 'の番');
     document.getElementById('end-turn').disabled = busy || game.state.over || game.currentPlayer().id !== 'A';
     document.getElementById('show-result').hidden = !game.state.over;
-    document.getElementById('log').textContent = uiLog.map(function (l) { return l.text; }).slice(-40).join('\n');
+    document.getElementById('log').textContent = logText();
 
     if (selectedUid) {
       var still = game.playerById('A').zones.hand.some(function (c) { return c.uid === selectedUid; });
       if (!still) { selectedUid = null; closeDetail(); }
     }
+
+    placeDetail();
 
     if (game.state.over && !resultShown) {
       resultShown = true;
@@ -2178,9 +2315,7 @@
     var modal = document.getElementById('log-modal');
     if (!modal) return;
     var logEl = document.getElementById('log');
-    logEl.textContent = uiLog.length
-      ? uiLog.map(function (l) { return l.text; }).slice(-40).join('\n')
-      : 'まだログはありません。';
+    logEl.textContent = uiLog.length ? logText() : 'まだログはありません。';
     if (!modal.open && typeof modal.showModal === 'function') {
       modal.showModal();
     }
@@ -2233,10 +2368,11 @@
       btn.addEventListener('click', function () {
         var prevLogLen = game.state.log.length;
         var prevOver = game.state.over;
+        var before = captureMetrics();
         var targetId = btn.getAttribute('data-target') || undefined;
         var r = game.playCard('A', instance.uid, { targetPlayerId: targetId });
         if (r.ok) {
-          appendLogEntries(game.state.log.slice(prevLogLen), targetId);
+          appendLogEntries(game.state.log.slice(prevLogLen), targetId, before);
           Motion.pulseStage(false);
           Sound.play(def.id === 'B10' ? 'playUR' : 'play');
           if (!prevOver && game.state.over) playEndSound();
@@ -2254,6 +2390,26 @@
     render();
   }
 
+  // カード詳細は下部ボタンの下に空きがあればそこへ、なければ手札の上端より上に置く。
+  function placeDetail() {
+    var d = document.getElementById('detail');
+    if (!d || !d.classList.contains('open')) return;
+    var hand = document.getElementById('my-hand');
+    var controls = document.querySelector('.controls');
+    d.classList.remove('tight');
+    d.style.bottom = '';
+    d.style.maxHeight = '';
+    if (!hand || !controls) return;
+    var below = window.innerHeight - controls.getBoundingClientRect().bottom;
+    if (d.offsetHeight + 16 <= below) return;
+    var top = hand.getBoundingClientRect().top;
+    var room = top - 14;
+    if (room < 140) return; // 手札より上に置けないほど低い画面では、従来どおり下に重ねる
+    if (d.offsetHeight > room) d.classList.add('tight');
+    d.style.bottom = (window.innerHeight - top + 6) + 'px';
+    d.style.maxHeight = room + 'px';
+  }
+
   function closeDetail() {
     var d = document.getElementById('detail');
     d.className = '';
@@ -2269,9 +2425,10 @@
       var prevLogLen = game.state.log.length;
       var prevOver = game.state.over;
       var targetId = MegabankRules.pickTarget(game, id);
+      var before = captureMetrics();
       var r = game.playCard(id, choice.uid, { targetPlayerId: targetId });
       if (r.ok) {
-        appendLogEntries(game.state.log.slice(prevLogLen), targetId);
+        appendLogEntries(game.state.log.slice(prevLogLen), targetId, before);
         Motion.pulseStage(false);
         Sound.play(choice.defId === 'B10' ? 'playUR' : 'play');
         if (!prevOver && game.state.over) playEndSound();
@@ -2378,6 +2535,7 @@
   Motion.init();
   setupDialogs();
 
+  window.addEventListener('resize', placeDetail);
   document.getElementById('end-turn').addEventListener('click', endTurn);
   document.getElementById('restart').addEventListener('click', newGame);
   document.getElementById('log-btn').addEventListener('click', openLogModal);
