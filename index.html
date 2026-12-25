@@ -2099,9 +2099,11 @@
     var d = document.getElementById('detail');
     var costN = def.cost ? def.cost.amount : 0;
     var energyNow = p.resources.energy;
-    var predHtml = costN > 0
-      ? '<div class="dpred' + (energyNow < costN ? ' ng' : '') + '">発言力 ' + energyNow + ' → ' + (energyNow - costN) + (energyNow < costN ? '（あと ' + (costN - energyNow) + ' 必要）' : '') + '</div>'
-      : '<div class="dpred">発言力 ' + energyNow + '（コストなし）</div>';
+    var predHtml = costN <= 0
+      ? '<div class="dpred">発言力 ' + energyNow + '（コストなし）</div>'
+      : (energyNow < costN
+        ? '<div class="dpred ng">発言力 ' + energyNow + '（あと ' + (costN - energyNow) + ' 必要）</div>'
+        : '<div class="dpred">発言力 ' + energyNow + ' → ' + (energyNow - costN) + '</div>');
     d.innerHTML = '<div class="zoom-card card t' + def.type + (def.id === 'B10' ? ' ur' : '') + '">' +
       '<div class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span><span class="cost">' + costN + '</span></div>' +
       '<div class="card-title">《' + escapeHtml(def.name) + '》</div>' +
