@@ -12,7 +12,7 @@ const root = process.env.SIM_ROOT ? path.resolve(process.env.SIM_ROOT) : __dirna
 const Cards = require(path.join(root, 'cards.js'));
 const Rules = require(path.join(root, 'rules.js'));
 
-// spec-v0.2 deck composition (24 cards, includes B6/B7/B9)
+// spec-v0.2 deck composition (24 cards)
 const SPEC_DECK = ['A1', 'A2', 'A2', 'A3', 'A3', 'A4', 'A5', 'A5', 'A6', 'A7', 'A8',
   'B1', 'B2', 'B2', 'B3', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B8', 'B9', 'B10',
   'C1', 'C2', 'C3', 'C4', 'C5', 'C6'];
@@ -65,11 +65,11 @@ function skilledValue(game, p, defId) {
       return d.cost && c.defId !== 'B2' && d.cost.amount > p.resources.energy - 1 && d.cost.amount <= p.resources.energy + 1;
     }) ? 9 : 0;
     case 'B3': return 4;
-    case 'B4': return (p.resources.resp >= 1 ? 2 : 0) - creditW;
+    case 'B4': return Math.min(2, p.resources.resp) * 2 - creditW;
     case 'B5': return 1.5;
     case 'B6': return 0;
     case 'B7': return creditW - 1;
-    case 'B8': return Math.min(2, p.resources.resp) * 2;
+    case 'B8': return 3;
     case 'B9': return 2;
     case 'B10': return bestRival > scoreOf(p) + 3 ? 2 : -1;
     case 'B11': return 2;

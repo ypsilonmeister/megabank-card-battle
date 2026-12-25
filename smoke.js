@@ -79,10 +79,39 @@ function turnsUntilFired(game) {
   assert.ok(g.playerById(id).states.some(function (s) { return s.id === 'halveRecovery'; }));
 });
 
+function hasState(p, id) { return p.states.some(function (s) { return s.id === id; }); }
+function untilTurnOf(game, id) {
+  do { game.advancePhase(); } while (game.currentPlayer().id !== id);
+}
+
+// A2: the relapse waits for the player's own next turn, whatever the seat order
 let g = fresh(1);
 play(g, 'A2');
-assert.strictEqual(turnsUntilFired(g), 3, 'A2 relapses just before the next own turn');
-assert.strictEqual(g.state.turn, 2);
+let a = g.playerById('A');
+g.advancePhase();
+assert.ok(hasState(a, 'relapse'), 'not on a rival turn');
+untilTurnOf(g, 'A');
+assert.ok(!hasState(a, 'relapse'), 'A2 relapses at the next own turn');
+
+// B8: the first responsibility increase after fielding is cancelled
+g = fresh(1);
+a = g.playerById('A');
+play(g, 'B8');
+g.advancePhase();
+const rival = g.currentPlayer();
+g.setResource(rival, 'reduced', 1);
+g.setResource(rival, 'energy', 10);
+const attack = g.giveCard(rival.id, 'B3', 'hand');
+assert.strictEqual(g.playCard(rival.id, attack.uid, { targetPlayerId: 'A' }).ok, true);
+g.advancePhase();
+assert.strictEqual(a.resources.resp, 0, 'B8 cancels the attack');
+assert.ok(!a.zones.field.some(function (c) { return c.defId === 'B8'; }), 'B8 is used up');
+
+// CPU targets whoever recovered most this round
+g = fresh(1);
+g.setResource(g.playerById('C'), 'reduced', 3);
+g.setResource(g.playerById('B'), 'contrib', 50);
+assert.strictEqual(Rules.pickTarget(g, 'A'), 'C');
 
 g = fresh(1);
 play(g, 'C6');

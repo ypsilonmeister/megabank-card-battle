@@ -20,8 +20,9 @@ function buildCards() {
     A2: { id: 'A2', name: '切り戻し', type: 'A', cost: cost(3),
       effects: [
         { op: 'custom', handler: 'recover', amount: 3, scoreHint: 9 },
-        // delay counts player turns: 3 = just before this player's next turn
-        { op: 'effect.delay', turns: 3, effects: [{ op: 'resource.add', resource: 'severity', amount: 1, target: 'self' }] },
+        // the relapse fires at the start of this player's next turn (rules.js);
+        // turn counts cannot express that while the seat order rotates
+        { op: 'state.add', state: 'relapse', amount: 1, target: 'self', scoreHint: -1 },
       ] },
     A3: { id: 'A3', name: '暫定対応', type: 'A', cost: cost(2),
       effects: [
@@ -54,7 +55,7 @@ function buildCards() {
       effects: [{ op: 'custom', handler: 'recover', amount: 2, contrib: 3, scoreHint: 9 }] },
 
     // --- B: faction ---
-    B1: { id: 'B1', name: '旧行の面子', type: 'B', cost: cost(2), afterPlay: 'field', effects: [] },
+    B1: { id: 'B1', name: '旧行の面子', type: 'B', cost: cost(2), afterPlay: 'field', effects: [], scoreHint: 5 },
     B2: { id: 'B2', name: '本部への根回し', type: 'B', cost: cost(1),
       effects: [{ op: 'resource.add', resource: 'energy', amount: 2, target: 'self' }] },
     B3: { id: 'B3', name: '責任の所在', type: 'B', cost: cost(3),
@@ -62,29 +63,29 @@ function buildCards() {
       effects: [{ op: 'resource.add', resource: 'resp', amount: 2, target: 'opponent' }] },
     B4: { id: 'B4', name: '当部門の所管外', type: 'B', cost: cost(2),
       effects: [
-        { op: 'resource.add', resource: 'resp', amount: -2, target: 'self' },
+        { op: 'resource.add', resource: 'resp', amount: -3, target: 'self' },
         { op: 'resource.add', resource: 'credit', amount: -1, target: 'self' },
         { op: 'resource.add', resource: 'resp', amount: 1, target: 'self' }, // credit link
       ] },
     B5: { id: 'B5', name: '決裁待ち', type: 'B', cost: cost(2),
-      effects: [{ op: 'state.add', state: 'halveRecovery', amount: 1, target: 'opponent' }] },
+      effects: [{ op: 'state.add', state: 'halveRecovery', amount: 1, target: 'opponent', scoreHint: 3 }] },
     B6: { id: 'B6', name: '旧行間の公平性', type: 'B', cost: cost(2),
-      effects: [{ op: 'custom', handler: 'destroyFieldEach' }] },
+      effects: [{ op: 'custom', handler: 'destroyFieldEach', scoreHint: 4 }] },
     B7: { id: 'B7', name: '経営層への忖度', type: 'B', cost: cost(1),
       effects: [
         { op: 'resource.add', resource: 'credit', amount: 1, target: 'self' },
         { op: 'state.add', state: 'recoveryMinus', amount: 1, target: 'self' },
       ] },
-    B8: { id: 'B8', name: '議事録の修正', type: 'B', cost: cost(1),
-      effects: [{ op: 'resource.add', resource: 'resp', amount: -2, target: 'self' }] },
+    B8: { id: 'B8', name: '議事録の修正', type: 'B', cost: cost(1), afterPlay: 'field', scoreHint: 5,
+      effects: [{ op: 'custom', handler: 'raiseShield' }] },
     B9: { id: 'B9', name: '全行最適', type: 'B', cost: cost(4),
       effects: [
         { op: 'custom', handler: 'destroyLeaderFactionFields' },
         { op: 'resource.add', resource: 'inf', amount: -2, target: 'leader' },
       ] },
     B10: { id: 'B10', name: '頭取交代', type: 'B', cost: cost(6),
-      effects: [{ op: 'custom', handler: 'chairmanChange' }] },
-    B11: { id: 'B11', name: '根回し名簿', type: 'B', cost: cost(2), afterPlay: 'field', effects: [] },
+      effects: [{ op: 'custom', handler: 'chairmanChange', scoreHint: 8 }] },
+    B11: { id: 'B11', name: '根回し名簿', type: 'B', cost: cost(2), afterPlay: 'field', effects: [], scoreHint: 4 },
 
     // --- C: external ---
     C1: { id: 'C1', name: '記者会見', type: 'C', cost: cost(3),
@@ -134,7 +135,7 @@ function buildCards() {
 function buildDeckIds() {
   return [
     'A2', 'A2', 'A3', 'A5', 'A1', 'A4', 'A6', 'A7', 'A8',
-    'B2', 'B2', 'B3', 'B3', 'B8', 'B1', 'B10', 'B11', 'B4', 'B5',
+    'B2', 'B2', 'B3', 'B3', 'B8', 'B1', 'B10', 'B11', 'B4', 'B5', 'B6', 'B7', 'B9',
     'C1', 'C2', 'C3', 'C4', 'C5', 'C6',
   ];
 }

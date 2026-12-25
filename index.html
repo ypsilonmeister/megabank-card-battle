@@ -917,13 +917,13 @@
 <dialog id="rules-modal" closedby="any" aria-labelledby="rules-title">
   <h1 id="rules-title">ルール</h1>
   <ul class="rules-list">
-    <li>1ラウンドは あなた → B派 → C派 の順。ラウンドの最初に障害度が<span data-rule="growth"></span>増え、障害イベントが1件起きる。</li>
+    <li>手番の順はラウンドごとに入れ替わる（A→B→C、次はB→C→A、C→A→B）。ラウンドの最初に障害度が<span data-rule="growth"></span>増え、障害イベントが1件起きる。</li>
     <li>発言力の範囲で札を使う。発言力は毎ターン回復し、上限はラウンドごとに+1（最大10）。</li>
     <li>障害度が0になると収束。<b>貢献＋影響力−責任×2</b> が最も高い派閥の勝ち。</li>
     <li>信用が0になると全員敗北（収束と同時でも敗北）。</li>
     <li><span data-rule="rounds"></span>ラウンドが終わって未収束の場合：障害度6以下は同じ得点で勝敗。7〜8は暫定稼働があるときだけ勝敗がつき、なければ全員敗北。9以上は全員敗北。</li>
     <li>ラウンドの終わりに、復旧で4以上下げた派閥（最多の1つ）は責任+1。</li>
-    <li>相手を指定する札は、発動のときに相手を選ぶ。</li>
+    <li>相手を指定する札は、発動のときに相手を選ぶ。CPUはそのラウンドで一番復旧した相手を狙う。</li>
   </ul>
   <form method="dialog" class="modal-actions">
     <button type="submit" class="close" autofocus>閉じる</button>
@@ -988,8 +988,8 @@
     A4: '障害度-4・責任+1', A5: '障害度-1・次の発言力-1', A6: '障害度-3・貢献+2・選んだ相手の責任+1',
     A7: '障害度-5・信用-2・責任+2', A8: '場札 障害度-2・貢献+3。次の障害増加を1回止める',
     B1: '場札 毎ターン影響力+1', B2: '発言力+2', B3: '選んだ相手の責任+2（自分の復旧が条件）',
-    B4: '自分の責任-2・信用-1（信用を削った責任+1）', B5: '選んだ相手の次の復旧を半減', B6: '全員の場札を1枚ずつ破壊',
-    B7: '信用+1・自分の次の復旧-1', B8: '自分の責任-2', B9: '首位の派閥場札を破壊・影響力最多の相手-2',
+    B4: '責任逃れ 自分の責任-2・信用-1', B5: '選んだ相手の次の復旧を半減', B6: '全員の場札を1枚ずつ破壊',
+    B7: '信用+1・自分の次の復旧-1', B8: '場札 自分の責任+を1回だけ無効化', B9: '首位の派閥場札を破壊・影響力最多の相手-2',
     B10: 'UR 全員の場札を破壊し影響力を5に戻す', B11: '場札 発言力の上限+1',
     C1: '信用+2・次の発言力-2', C2: '信用+1・責任+1。手札にあると照会・改善命令を防ぐ', C3: '信用+1',
     C4: '場札 イベントの信用減を1点防ぐ（1回）', C5: '影響力最多の相手の影響力-2（対外対応には数えない）',
@@ -1502,9 +1502,6 @@
 
   function classifyDelayed(d) {
     var e0 = d && d.effects && d.effects[0];
-    if (e0 && e0.op === 'resource.add' && e0.resource === 'severity' && e0.amount > 0) {
-      return { kind: 'A2', amount: e0.amount };
-    }
     if (e0 && e0.op === 'flow.branch' && e0.if && e0.if.resource === 'severity') {
       var then0 = e0.then && e0.then[0];
       var penalty = (then0 && then0.amount) ? Math.abs(then0.amount) : 3;
@@ -1530,10 +1527,15 @@
     return m;
   }
 
+  function hasState(p, id) {
+    return p.states.some(function (st) { return st.id === id; });
+  }
+
   function captureSnapshot() {
     var env = game.state.environment.zones;
     return {
       turn: game.state.turn,
+      relapse: game.state.players.filter(function (p) { return hasState(p, 'relapse'); }).map(function (p) { return p.id; }),
       deckLen: env.deck.length,
       discardLen: env.discard.length,
       negateEvent: game.state.shared.resources.negateEvent,
@@ -1596,17 +1598,12 @@
       if (!endedBeforeDelayed) {
         var delayedSlice = journalistIdx >= 0 ? prePhase.slice(journalistIdx + 1) : prePhase;
         var creditLoss = 0;
-        var sevGain = 0;
         delayedSlice.forEach(function (x) {
           if (x.type === 'resource' && x.resource === 'credit' && x.to < x.from) {
             creditLoss += (x.from - x.to);
           }
-          if (x.type === 'resource' && x.resource === 'severity' && x.to > x.from) {
-            sevGain += (x.to - x.from);
-          }
         });
         var remCreditLoss = creditLoss;
-        var remSevGain = sevGain;
         var curSev = game.state.shared.resources.severity;
         var curCredit = game.state.shared.resources.credit;
 
@@ -1627,19 +1624,19 @@
                 text: '⏰ 《復旧見込みの公表》期限：収束済みのためペナルティなし',
               });
             }
-          } else if (item.kind === 'A2') {
-            if (remSevGain > 0) {
-              var actualGain = Math.min(item.amount, remSevGain);
-              remSevGain -= actualGain;
-              uiLog.push({
-                ev: true, kind: 'delayed',
-                head: '⏳ 《切り戻し》再発：障害度+' + actualGain,
-                text: '⏳ 《切り戻し》再発：障害度+' + actualGain,
-              });
-            }
           }
         });
       }
+    }
+
+    if (!isInit) {
+      snap.relapse.forEach(function (pid) {
+        if (!hasState(game.playerById(pid), 'relapse')) {
+          uiLog.push({ ev: true, kind: 'delayed',
+            head: '⏳ 《切り戻し》再発：障害度+1（' + NAMES[pid] + '）',
+            text: '⏳ 《切り戻し》再発：障害度+1（' + NAMES[pid] + '）' });
+        }
+      });
     }
 
     // prePhase の終了ログ等を取り込む
@@ -1726,9 +1723,7 @@
 
     game.state.delayed.forEach(function (d) {
       var info = classifyDelayed(d);
-      if (info.kind === 'A2') {
-        badges.push({ cls: 'warn', text: '⏳ 切り戻し再発 障害+' + info.amount + '（次の番の前）' });
-      } else if (info.kind === 'C6') {
+      if (info.kind === 'C6') {
         badges.push({ cls: 'danger', text: '⏰ 復旧見込み期限 あと' + Math.ceil(d.turnsLeft / 3) + 'R（信用-' + info.amount + '）' });
       } else {
         badges.push({ cls: 'warn', text: '遅延効果 (残' + d.turnsLeft + '手番)' });
@@ -1762,6 +1757,9 @@
 
   function buildPlayerBadges(player) {
     var badges = [];
+    if (hasState(player, 'relapse')) {
+      badges.push({ cls: 'warn', text: '⏳ 次の番に障害+1' });
+    }
     if (player.states.some(function (st) { return st.id === 'halveRecovery'; })) {
       badges.push({ cls: 'warn', text: '⏳ 次復旧半減' });
     }
@@ -1817,7 +1815,7 @@
       if (ranked[0].resources.resp < ranked[1].resources.resp) {
         tieNote = '※ 同点のため責任の低い ' + NAMES[winner] + ' が優先されました';
       } else {
-        tieNote = '※ スコア・責任とも同点のため派閥順（A→B→C）により ' + NAMES[winner] + ' が優先されました';
+        tieNote = '※ スコア・責任とも同点のためこのラウンドの手番順により ' + NAMES[winner] + ' が優先されました';
       }
     }
 
@@ -2246,20 +2244,21 @@
     closeDetail();
     doAdvancePhase();
     render();
-    if (gen !== gameGen || game.state.over) { busy = false; render(); return; }
-    cpuTurn('B', gen, function () {
-      if (gen !== gameGen) return;
-      if (game.state.over) { busy = false; render(); return; }
-      doAdvancePhase();
+    runCpuTurns(gen);
+  }
+
+  function runCpuTurns(gen) {
+    if (gen !== gameGen) return;
+    if (game.state.over || game.currentPlayer().id === 'A') {
+      busy = false;
       render();
-      if (game.state.over) { busy = false; render(); return; }
-      cpuTurn('C', gen, function () {
-        if (gen !== gameGen) return;
-        if (game.state.over) { busy = false; render(); return; }
-        doAdvancePhase();
-        busy = false;
-        render();
-      });
+      return;
+    }
+    cpuTurn(game.currentPlayer().id, gen, function () {
+      if (gen !== gameGen) return;
+      if (!game.state.over) doAdvancePhase();
+      render();
+      runCpuTurns(gen);
     });
   }
 

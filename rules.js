@@ -74,14 +74,31 @@ function needsTarget(def) {
   return !!def && (def.effects || []).some(function (e) { return e.target === 'opponent'; });
 }
 
-// CPU choice: the opponent currently ahead on score (ties: less resp, then rng).
+// CPU choice: whoever recovered most this round (spec v0.3 足引っ張り);
+// ties and quiet rounds fall back to the score leader, then less resp, then rng.
 function pickTarget(game, actorId) {
   const opps = game.opponentsOf(game.playerById(actorId));
   if (!opps.length) return null;
-  const rank = function (p) { return scoreOf(p) * 100 - p.resources.resp; };
+  const rank = function (p) { return p.resources.reduced * 10000 + scoreOf(p) * 100 - p.resources.resp; };
   const best = Math.max.apply(null, opps.map(rank));
   const tied = opps.filter(function (p) { return rank(p) === best; });
   return tied[Math.floor(game.rng() * tied.length)].id;
+}
+
+// B8: cancels the first responsibility increase after it was fielded.
+// b8Mark is the level to restore; it follows responsibility downwards.
+function settleShields(game) {
+  game.state.players.forEach(function (p) {
+    const i = p.zones.field.findIndex(function (c) { return c.defId === 'B8'; });
+    const mark = p.resources.b8Mark;
+    if (i < 0) { if (mark >= 0) game.setResource(p, 'b8Mark', -1); return; }
+    if (mark < 0 || p.resources.resp < mark) { game.setResource(p, 'b8Mark', p.resources.resp); return; }
+    if (p.resources.resp > mark) {
+      game.setResource(p, 'resp', mark);
+      p.zones.discard.push(p.zones.field.splice(i, 1)[0]);
+      game.setResource(p, 'b8Mark', -1);
+    }
+  });
 }
 
 function disasterStep(game, cfg) {
@@ -117,6 +134,8 @@ function roundEnd(game) {
     game.setResource(players[0], 'journalist', 0);
   }
   players.forEach(function (p) { p.states = p.states.filter(function (s) { return s.id !== 'outward'; }); });
+  // rotate the starting player each round (seat-order fairness, spec v0.3)
+  players.push(players.shift());
   // the recovery leader takes the blame (主担当への責任集中)
   const lead = [...players].sort(function (a, b) { return b.resources.reduced - a.resources.reduced; })[0];
   if (lead && lead.resources.reduced >= 4) game.addResource(lead, 'resp', 1);
@@ -140,6 +159,7 @@ function buildRules(deckIds, eventIds, tune) {
       { id: 'energy', scope: 'player', initial: 0, min: 0, max: 99 },
       { id: 'energyAdj', scope: 'player', initial: 0, min: -99, max: 99 },
       { id: 'reduced', scope: 'player', initial: 0, min: 0, max: 99 },
+      { id: 'b8Mark', scope: 'player', initial: -1, min: -1, max: 99 },
     ],
     playerZones: ['deck', 'hand', 'field', 'discard'],
     environmentZones: ['deck', 'discard'],
@@ -149,8 +169,12 @@ function buildRules(deckIds, eventIds, tune) {
     deck: deckIds,
     reactions: [],
     handlers: {
+      raiseShield: function (game, ctx) {
+        game.setResource(ctx.actor, 'b8Mark', ctx.actor.resources.resp);
+      },
       recover: function (game, ctx, effect) {
         const p = ctx.actor;
+        settleShields(game); // the game may end on this recovery
         let amount = effect.amount || 0;
         amount -= game.getResource(p, 'recPenalty');
         if (p.states.some(function (s) { return s.id === 'recoveryMinus'; })) {
@@ -174,8 +198,9 @@ function buildRules(deckIds, eventIds, tune) {
       // still has to be kept.
       forecast: function (game, ctx) {
         const n = game.state.players.length;
-        const remaining = (cfg.rounds - game.state.turn) * n + (n - game.state.currentPlayerIndex);
-        game.applyEffect({ op: 'effect.delay', turns: Math.min(cfg.forecastRounds * n, remaining), effects: [
+        const roundsLeft = cfg.rounds - game.state.turn + 1;
+        const turns = Math.min(cfg.forecastRounds, roundsLeft) * n - game.state.currentPlayerIndex;
+        game.applyEffect({ op: 'effect.delay', turns: turns, effects: [
           { op: 'flow.branch',
             if: { resource: 'severity', op: '>', value: 0, target: 'self' },
             then: [{ op: 'resource.add', resource: 'credit', amount: -3, target: 'self' }] },
@@ -207,6 +232,12 @@ function buildRules(deckIds, eventIds, tune) {
         const p = game.currentPlayer();
         if (game.state.currentPlayerIndex === 0) disasterStep(game, cfg);
         if (game.state.over) return;
+        settleShields(game);
+        const relapse = p.states.find(function (x) { return x.id === 'relapse'; });
+        if (relapse) {
+          p.states = p.states.filter(function (x) { return x.id !== 'relapse'; });
+          game.addResource(p, 'severity', relapse.magnitude || 1);
+        }
         if (hasField(game, p, 'B1')) game.addResource(p, 'inf', 1);
         const cap = Math.min(2 + game.state.turn, 10) + (hasField(game, p, 'B11') ? 1 : 0);
         const energy = Math.max(0, cap + p.resources.energyAdj);
@@ -214,6 +245,7 @@ function buildRules(deckIds, eventIds, tune) {
         game.setResource(p, 'energyAdj', 0);
       },
       onTurnEnd: function (game, player) {
+        settleShields(game);
         const idx = game.state.players.indexOf(player);
         if (idx === game.state.players.length - 1) roundEnd(game);
         // refill to 5
