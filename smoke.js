@@ -123,4 +123,13 @@ play(g, 'C6');
 assert.strictEqual(turnsUntilFired(g), 3, 'a late C6 comes due at the last turn');
 assert.ok(g.state.log.some(function (e) { return e.resource === 'credit' && e.from - e.to === 3; }));
 
+// B4 at resp 1 must end at resp 0 (net -2), not bounce back to 1 via clamp order
+{
+  const g = fresh();
+  g.setResource(g.playerById('A'), 'resp', 1);
+  const creditBefore = g.state.shared.resources.credit;
+  play(g, 'B4');
+  assert.strictEqual(g.playerById('A').resources.resp, 0, 'B4 net -2 from resp 1');
+  assert.strictEqual(g.state.shared.resources.credit, creditBefore - 1, 'B4 credit -1');
+}
 console.log('rule checks ok');
