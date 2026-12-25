@@ -98,6 +98,8 @@ function roundEnd(game) {
     game.setResource(players[0], 'journalist', 0);
   }
   players.forEach(function (p) { p.states = p.states.filter(function (s) { return s.id !== 'outward'; }); });
+  // rotate the starting player each round (seat-order fairness, spec v0.3)
+  players.push(players.shift());
   // the recovery leader takes the blame (主担当への責任集中)
   const lead = [...players].sort(function (a, b) { return b.resources.reduced - a.resources.reduced; })[0];
   if (lead && lead.resources.reduced >= 4) game.addResource(lead, 'resp', 1);
@@ -119,6 +121,7 @@ function buildRules(deckIds, eventIds) {
       { id: 'energy', scope: 'player', initial: 0, min: 0, max: 99 },
       { id: 'energyAdj', scope: 'player', initial: 0, min: -99, max: 99 },
       { id: 'reduced', scope: 'player', initial: 0, min: 0, max: 99 },
+      { id: 'b8Mark', scope: 'player', initial: -1, min: -1, max: 99 },
     ],
     playerZones: ['deck', 'hand', 'field', 'discard'],
     environmentZones: ['deck', 'discard'],
@@ -174,6 +177,19 @@ function buildRules(deckIds, eventIds) {
         const p = game.currentPlayer();
         if (game.state.currentPlayerIndex === 0) disasterStep(game);
         if (game.state.over) return;
+        // B8 shield: negates one responsibility increase since it was fielded
+        if (hasField(game, p, 'B8')) {
+          if (p.resources.b8Mark < 0) {
+            game.setResource(p, 'b8Mark', p.resources.resp);
+          } else if (p.resources.resp > p.resources.b8Mark) {
+            game.setResource(p, 'resp', p.resources.b8Mark);
+            const bi = p.zones.field.findIndex(function (c) { return c.defId === 'B8'; });
+            p.zones.discard.push(p.zones.field.splice(bi, 1)[0]);
+            game.setResource(p, 'b8Mark', -1);
+          }
+        } else if (p.resources.b8Mark >= 0) {
+          game.setResource(p, 'b8Mark', -1);
+        }
         if (hasField(game, p, 'B1')) game.addResource(p, 'inf', 1);
         const cap = Math.min(2 + game.state.turn, 10) + (hasField(game, p, 'B11') ? 1 : 0);
         const energy = Math.max(0, cap + p.resources.energyAdj);
