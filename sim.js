@@ -12,11 +12,6 @@ const root = process.env.SIM_ROOT ? path.resolve(process.env.SIM_ROOT) : __dirna
 const Cards = require(path.join(root, 'cards.js'));
 const Rules = require(path.join(root, 'rules.js'));
 
-// spec-v0.2 deck composition (24 cards)
-const SPEC_DECK = ['A1', 'A2', 'A2', 'A3', 'A3', 'A4', 'A5', 'A5', 'A6', 'A7', 'A8',
-  'B1', 'B2', 'B2', 'B3', 'B3', 'B4', 'B5', 'B6', 'B7', 'B8', 'B8', 'B9', 'B10',
-  'C1', 'C2', 'C3', 'C4', 'C5', 'C6'];
-
 const scoreOf = Rules.scoreOf;
 function optsFor(game, playerId) {
   return Rules.pickTarget ? { targetPlayerId: Rules.pickTarget(game, playerId) } : {};
@@ -166,7 +161,7 @@ function measure(policy, games, tune, deck) {
   };
 }
 
-module.exports = { measure: measure, playOne: playOne, SPEC_DECK: SPEC_DECK };
+module.exports = { measure: measure, playOne: playOne };
 
 if (require.main === module) {
   const games = Number(process.argv[2]) || 2000;
