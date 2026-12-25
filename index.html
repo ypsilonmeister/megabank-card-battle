@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="ja" data-motion="normal">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -7,94 +7,667 @@
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; }
-  body { font-family: system-ui, sans-serif; background: linear-gradient(180deg,#101c2a,#0b141f); color: #eef2f5; margin: 0;
-         height: 100dvh; display: flex; flex-direction: column; overflow: hidden; padding: 8px; gap: 6px; }
-  header { display: flex; align-items: baseline; gap: 8px; }
-  h1 { font-size: 15px; margin: 0; letter-spacing: .02em; }
-  .sub { opacity: .75; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #banner { font-size: 15px; font-weight: 800; color: #ffd75e; min-height: 19px; }
-  #shared { background: rgba(255,255,255,.08); border-radius: 10px; padding: 6px 10px; font-size: 12px; }
-  .gauges { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-  .gauge { display: flex; align-items: center; gap: 5px; font-weight: 700; }
-  .bar { width: 74px; height: 8px; border-radius: 4px; background: rgba(255,255,255,.15); overflow: hidden; }
+  body {
+    font-family: system-ui, -apple-system, sans-serif;
+    background: linear-gradient(180deg, #101c2a, #0b141f);
+    color: #eef2f5;
+    margin: 0;
+    height: 100dvh;
+    overflow: hidden;
+  }
+  #app {
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    padding: 8px;
+    gap: 6px;
+  }
+
+  /* Header & toggles */
+  header {
+    flex: 0 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-width: 0;
+  }
+  .hdr-title {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+  h1 {
+    font-size: 15px;
+    margin: 0;
+    letter-spacing: .02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sub {
+    opacity: .75;
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hdr-controls {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex: 0 0 auto;
+  }
+  .hdr-toggle {
+    background: rgba(255,255,255,.10);
+    color: #eef2f5;
+    border: 1px solid rgba(255,255,255,.22);
+    border-radius: 999px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color .15s, border-color .15s, color .15s;
+  }
+  .hdr-toggle:hover { background: rgba(255,255,255,.18); }
+  .hdr-toggle[aria-pressed="true"] {
+    background: rgba(255,215,94,.20);
+    border-color: #ffd75e;
+    color: #ffd75e;
+  }
+  #sound-toggle[aria-pressed="true"] {
+    background: rgba(111,213,152,.22);
+    border-color: #6fd598;
+    color: #8ee5b0;
+  }
+
+  /* Shared bar & state badges */
+  #shared {
+    flex: 0 0 auto;
+    background: rgba(255,255,255,.08);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+  .gauges {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .gauge {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .bar {
+    width: 74px;
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(255,255,255,.15);
+    overflow: hidden;
+  }
   .bar > div { height: 100%; border-radius: 4px; transition: width .3s; }
-  .prov { background: #3f7fbf; color: #fff; border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 700; }
-  #stage { background: rgba(255,215,94,.10); border: 1px solid rgba(255,215,94,.35); border-radius: 10px; padding: 5px 10px; min-height: 40px; }
-  #stage .head { font-size: 14px; font-weight: 800; color: #ffd75e; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .shared-hint { opacity: .75; }
+  .shared-badges {
+    display: flex;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-top: 4px;
+    align-items: center;
+  }
+  .sbadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    border-radius: 6px;
+    padding: 1px 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1.3;
+    white-space: nowrap;
+    flex: 0 0 auto;
+    background: rgba(255,255,255,.14);
+    color: #eef2f5;
+  }
+  .sbadge.warn { background: rgba(255,157,92,.25); color: #ffbe8a; border: 1px solid rgba(255,157,92,.45); }
+  .sbadge.danger { background: rgba(255,110,110,.28); color: #ffb3b3; border: 1px solid rgba(255,110,110,.55); }
+  .sbadge.ok { background: rgba(111,213,152,.22); color: #9ce8ba; border: 1px solid rgba(111,213,152,.45); }
+  .sbadge.info { background: #3f7fbf; color: #fff; border: 1px solid rgba(255,255,255,.22); }
+
+  /* Stage banner */
+  #stage {
+    flex: 0 0 auto;
+    background: rgba(255,215,94,.10);
+    border: 1px solid rgba(255,215,94,.35);
+    border-radius: 10px;
+    padding: 5px 10px;
+    min-height: 40px;
+    transition: background-color .2s, border-color .2s;
+  }
+  #stage.is-ev {
+    background: rgba(255,157,92,.13);
+    border-color: rgba(255,157,92,.50);
+  }
+  #stage .head {
+    font-size: 14px;
+    font-weight: 800;
+    color: #ffd75e;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   #stage .head.ev { color: #ff9d5c; }
-  #stage .latest { font-size: 11px; opacity: .85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .panel { background: rgba(255,255,255,.06); border-radius: 10px; padding: 6px 10px; font-size: 12px; line-height: 1.45;
-           border-left: 4px solid #888; }
-  .panel.B { border-left-color: #5ea2ff; } .panel.C { border-left-color: #6fd598; } .panel.A { border-left-color: #ffd75e; }
-  .panel.me { background: rgba(255,215,94,.09); }
-  .prow { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
-  .avatar { width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-            font-weight: 800; font-size: 13px; color: #0b141f; flex: 0 0 auto; }
-  .avatar.B { background: #5ea2ff; } .avatar.C { background: #6fd598; } .avatar.A { background: #ffd75e; }
-  .pname { font-weight: 800; font-size: 13px; }
+  #stage .head.neg { color: #8ee5b0; }
+  #stage .latest {
+    font-size: 11px;
+    opacity: .85;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Faction panels */
+  .panel {
+    flex: 0 0 auto;
+    background: rgba(255,255,255,.06);
+    border-radius: 10px;
+    padding: 6px 10px;
+    font-size: 12px;
+    line-height: 1.4;
+    border-left: 4px solid #888;
+  }
+  .panel.B { border-left-color: #5ea2ff; }
+  .panel.C { border-left-color: #6fd598; }
+  .panel.A { border-left-color: #ffd75e; }
+  .panel.me {
+    background: rgba(255,215,94,.09);
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .prow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    flex: 0 0 auto;
+  }
+  .pident {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .avatar {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 14px;
+    color: #0b141f;
+    flex: 0 0 auto;
+    border: 2px solid #888;
+    background: #888;
+  }
+  .avatar.B { background: #5ea2ff; border-color: #5ea2ff; }
+  .avatar.C { background: #6fd598; border-color: #6fd598; }
+  .avatar.A { background: #ffd75e; border-color: #ffd75e; }
+  .avatar.sm { width: 28px; height: 28px; font-size: 12px; }
+  .avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: 50% 20%;
+    display: block;
+  }
+  .pname { font-weight: 800; font-size: 13px; white-space: nowrap; }
   .ptitle { font-size: 10px; opacity: .75; }
-  .line { font-size: 11px; opacity: .95; font-style: italic; }
+  .line {
+    font-size: 11px;
+    opacity: .95;
+    font-style: italic;
+    flex: 0 0 auto;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
   .score { font-size: 16px; font-weight: 800; color: #ffd75e; }
-  .chip { background: rgba(255,255,255,.12); border-radius: 6px; padding: 0 6px; font-size: 11px; }
+  .chip { background: rgba(255,255,255,.12); border-radius: 6px; padding: 0 6px; font-size: 11px; white-space: nowrap; }
   .chip.resp { background: rgba(255,110,110,.25); }
-  .mode { background: #5ea2ff; color: #0b141f; border-radius: 6px; padding: 0 6px; font-size: 11px; font-weight: 700; }
-  .mode.panic { background: #ff6e6e; color: #fff; } .mode.greedy { background: #ffd75e; }
-  .fields { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 3px; align-items: center; }
-  .fchip { background: rgba(255,255,255,.14); border-radius: 6px; padding: 0 6px; font-size: 11px; }
-  .fchip.empty { background: transparent; border: 1px dashed rgba(255,255,255,.35); color: rgba(255,255,255,.5); }
+  .mode {
+    background: #5ea2ff;
+    color: #0b141f;
+    border-radius: 6px;
+    padding: 0 6px;
+    font-size: 10.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .mode.panic { background: #ff6e6e; color: #fff; }
+  .mode.greedy { background: #ffd75e; }
+  .fields {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-top: 3px;
+    align-items: center;
+    flex: 0 0 auto;
+  }
+  .fchip {
+    background: rgba(255,255,255,.14);
+    border-radius: 6px;
+    padding: 0 6px;
+    font-size: 11px;
+    white-space: nowrap;
+    flex: 0 0 auto;
+  }
+  .fchip.empty {
+    background: transparent;
+    border: 1px dashed rgba(255,255,255,.35);
+    color: rgba(255,255,255,.5);
+  }
   .pips { letter-spacing: 1px; color: #ffd75e; font-size: 11px; }
-  #my-hand { display: flex; gap: 6px; overflow-x: auto; padding: 5px 0 2px; }
-  .card { background: #fdfdf8; color: #222; border-radius: 9px; flex: 0 0 auto; width: 96px; min-height: 76px;
-          display: flex; flex-direction: column; text-align: left; font-size: 12px; font-weight: 700; cursor: pointer;
-          border-top: 5px solid #888; user-select: none; padding: 5px 6px; position: relative; box-shadow: 0 2px 5px rgba(0,0,0,.35); }
-  .card.tA { border-top-color: #2aa198; } .card.tB { border-top-color: #7d5ba6; } .card.tC { border-top-color: #d97b29; }
-  .card .badge { align-self: flex-start; font-size: 9px; font-weight: 800; border-radius: 4px; padding: 0 4px; color: #fff; background: #888; }
-  .card.tA .badge { background: #2aa198; } .card.tB .badge { background: #7d5ba6; } .card.tC .badge { background: #d97b29; }
+
+  /* Numeric metric highlights */
+  .val {
+    display: inline-block;
+    border-radius: 4px;
+    transition: color .2s ease-out;
+  }
+  .fx-val-good { color: #6fd598 !important; }
+  .fx-val-bad { color: #ff6e6e !important; }
+  .fx-val-note { color: #ffd75e !important; }
+
+  /* Motion animations (only active in normal motion mode) */
+  @keyframes fxValPop {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.32); }
+    100% { transform: scale(1); }
+  }
+  @keyframes fxShake {
+    0% { transform: translate3d(0, 0, 0); }
+    20% { transform: translate3d(-3px, 1px, 0); }
+    40% { transform: translate3d(3px, -1px, 0); }
+    60% { transform: translate3d(-2px, -1px, 0); }
+    80% { transform: translate3d(2px, 1px, 0); }
+    100% { transform: translate3d(0, 0, 0); }
+  }
+  @keyframes fxStagePulse {
+    0% { box-shadow: 0 0 0 0 rgba(255,215,94,.55); background-color: rgba(255,215,94,.24); }
+    100% { box-shadow: 0 0 0 8px rgba(255,215,94,0); background-color: rgba(255,215,94,.10); }
+  }
+  @keyframes fxStagePulseEv {
+    0% { box-shadow: 0 0 0 0 rgba(255,130,80,.62); background-color: rgba(255,110,90,.28); }
+    100% { box-shadow: 0 0 0 10px rgba(255,130,80,0); background-color: rgba(255,157,92,.13); }
+  }
+
+  html[data-motion="normal"] .fx-val-pop {
+    animation: fxValPop .42s cubic-bezier(.22, 1, .36, 1);
+  }
+  html[data-motion="normal"] .fx-shake {
+    animation: fxShake .32s ease-out;
+  }
+  html[data-motion="normal"] .fx-stage-pulse {
+    animation: fxStagePulse .46s ease-out;
+  }
+  html[data-motion="normal"] .fx-stage-pulse-ev {
+    animation: fxStagePulseEv .48s ease-out;
+  }
+
+  html[data-motion="reduced"] .fx-shake,
+  html[data-motion="reduced"] .fx-val-pop,
+  html[data-motion="reduced"] .fx-stage-pulse,
+  html[data-motion="reduced"] .fx-stage-pulse-ev {
+    animation: none !important;
+    transform: none !important;
+  }
+
+  /* Hand & cards */
+  #my-hand {
+    flex: 0 1 auto;
+    min-height: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 8px 0 4px;
+  }
+  .card {
+    background: #fdfdf8;
+    color: #222;
+    border-radius: 9px;
+    flex: 0 0 auto;
+    width: 96px;
+    min-height: 76px;
+    display: flex;
+    flex-direction: column;
+    text-align: left;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    border-top: 5px solid #888;
+    user-select: none;
+    padding: 5px 6px;
+    position: relative;
+    box-shadow: 0 2px 5px rgba(0,0,0,.35);
+  }
+  .card.tA { border-top-color: #2aa198; }
+  .card.tB { border-top-color: #7d5ba6; }
+  .card.tC { border-top-color: #d97b29; }
+  .card .badge {
+    align-self: flex-start;
+    font-size: 9px;
+    font-weight: 800;
+    border-radius: 4px;
+    padding: 0 4px;
+    color: #fff;
+    background: #888;
+  }
+  .card.tA .badge { background: #2aa198; }
+  .card.tB .badge { background: #7d5ba6; }
+  .card.tC .badge { background: #d97b29; }
   .card .badge.ur { background: #c9a227; color: #222; }
   .card .nm { line-height: 1.25; margin-top: 2px; }
   .card small { font-size: 9.5px; font-weight: 400; opacity: .8; line-height: 1.3; margin-top: 3px; }
-  .card .cost { position: absolute; top: -7px; right: -4px; background: #ffd75e; color: #222; border-radius: 50%;
-                width: 19px; height: 19px; font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center;
-                box-shadow: 0 1px 3px rgba(0,0,0,.4); }
+  .card .cost {
+    position: absolute;
+    top: -7px;
+    right: -4px;
+    background: #ffd75e;
+    color: #222;
+    border-radius: 50%;
+    width: 19px;
+    height: 19px;
+    font-size: 11px;
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 3px rgba(0,0,0,.4);
+  }
   .card:active { transform: translateY(1px); }
   .card.selected { outline: 3px solid #ffd75e; }
   .card.unplayable { opacity: .45; }
-  .controls { display: flex; gap: 8px; align-items: center; }
-  button { background: #ffd75e; border: 0; border-radius: 9px; padding: 10px 18px; font-size: 15px; font-weight: 700; cursor: pointer; }
+
+  /* Controls */
+  .controls {
+    flex: 0 0 auto;
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: nowrap;
+  }
+  button {
+    background: #ffd75e;
+    color: #162231;
+    border: 0;
+    border-radius: 9px;
+    padding: 9px 16px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
   button.ghost { background: rgba(255,255,255,.12); color: #eef2f5; font-weight: 400; }
   button:disabled { opacity: .4; cursor: default; }
-  #status { font-size: 12px; }
-  details { font-size: 11px; opacity: .85; }
-  details #log { white-space: pre-line; max-height: 26dvh; overflow-y: auto; }
-  #detail { position: fixed; left: 8px; right: 8px; bottom: 8px; z-index: 20; background: #fdfdf8; color: #222;
-            border-radius: 12px; padding: 10px 12px; box-shadow: 0 6px 24px rgba(0,0,0,.55); display: none; }
+  button[hidden] { display: none; }
+  #status {
+    font-size: 12px;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* Card detail sheet */
+  #detail {
+    position: fixed;
+    left: 8px;
+    right: 8px;
+    bottom: 8px;
+    z-index: 20;
+    background: #fdfdf8;
+    color: #222;
+    border-radius: 12px;
+    padding: 10px 12px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.55);
+    display: none;
+  }
   #detail.open { display: block; }
   #detail .dname { font-size: 15px; font-weight: 800; }
   #detail .deffect { font-size: 12px; margin-top: 2px; }
   #detail .dflavor { font-size: 11px; opacity: .7; font-style: italic; margin-top: 3px; }
+  #detail .dreason { font-size: 11px; color: #b42318; font-weight: 700; margin-top: 4px; }
   #detail .drow { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
-  #detail button.play { background: #c9a227; padding: 8px 20px; font-size: 14px; }
+  #detail button.play { background: #c9a227; color: #162231; padding: 8px 20px; font-size: 14px; }
   #detail button.close { background: rgba(0,0,0,.08); color: #222; padding: 8px 14px; font-size: 13px; font-weight: 400; }
+
+  /* Native modal dialogs */
+  dialog {
+    background: #142233;
+    color: #eef2f5;
+    border: 1px solid rgba(255,215,94,.4);
+    border-radius: 14px;
+    padding: 16px;
+    width: min(460px, calc(100vw - 24px));
+    max-height: calc(100dvh - 32px);
+    box-shadow: 0 12px 40px rgba(0,0,0,.65);
+    overflow-y: auto;
+  }
+  dialog:not([open]) { display: none; }
+  dialog[open] { display: flex; flex-direction: column; gap: 10px; }
+  dialog:modal { overscroll-behavior: contain; }
+  dialog::backdrop {
+    background: rgba(5, 10, 18, .72);
+    backdrop-filter: blur(2px);
+    overflow: hidden;
+    overscroll-behavior: contain;
+  }
+  dialog h1 {
+    font-size: 17px;
+    margin: 0;
+    color: #ffd75e;
+    white-space: normal;
+  }
+  .modal-actions {
+    display: flex;
+    gap: 8px;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+    margin: 0;
+  }
+  .modal-actions button.play { background: #ffd75e; color: #162231; padding: 8px 16px; font-size: 13px; font-weight: 800; }
+  .modal-actions button.close { background: rgba(255,255,255,.12); color: #eef2f5; padding: 8px 14px; font-size: 13px; font-weight: 400; }
+
+  /* Result breakdown modal */
+  .res-cat {
+    display: inline-block;
+    align-self: flex-start;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    background: rgba(255,215,94,.20);
+    color: #ffd75e;
+    border: 1px solid rgba(255,215,94,.45);
+  }
+  .res-cat.lose {
+    background: rgba(255,110,110,.22);
+    color: #ffb3b3;
+    border-color: rgba(255,110,110,.55);
+  }
+  .res-reason { font-size: 12.5px; line-height: 1.5; margin: 0; }
+  .res-tie { font-size: 11.5px; color: #ffd75e; margin: 0; }
+  .res-shared {
+    background: rgba(255,255,255,.07);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 11.5px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .res-rows { display: flex; flex-direction: column; gap: 6px; }
+  .res-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,.06);
+    border-left: 4px solid #888;
+    border-radius: 9px;
+    padding: 7px 9px;
+  }
+  .res-row.A { border-left-color: #ffd75e; }
+  .res-row.B { border-left-color: #5ea2ff; }
+  .res-row.C { border-left-color: #6fd598; }
+  .res-row.winner { background: rgba(255,215,94,.13); }
+  .res-rank {
+    font-size: 12px;
+    font-weight: 800;
+    min-width: 28px;
+    text-align: center;
+    color: #ffd75e;
+  }
+  .res-meta { flex: 1 1 auto; min-width: 0; }
+  .res-name { font-size: 13px; font-weight: 800; }
+  .res-calc { font-size: 11.5px; opacity: .9; }
+  .res-score { font-size: 18px; font-weight: 800; color: #ffd75e; flex: 0 0 auto; }
+
+  /* Log modal */
+  #log {
+    white-space: pre-line;
+    font-size: 12px;
+    line-height: 1.5;
+    max-height: 55dvh;
+    overflow-y: auto;
+    background: rgba(0,0,0,.22);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+
+  /* Mobile layout: zero vertical scroll on 390x844 and 360x740 */
+  @media (max-width: 639px) {
+    #app { padding: 6px; gap: 4px; }
+    h1 { font-size: clamp(11.5px, 3.3vw, 14px); }
+    .sub { display: none; }
+    .hdr-controls { gap: 4px; }
+    .hdr-toggle { padding: 3px 7px; font-size: 10.5px; }
+
+    #shared { padding: 5px 8px; font-size: 11px; }
+    .gauges { flex-wrap: nowrap; gap: 6px; font-size: 11px; }
+    .bar { width: 48px; height: 7px; }
+    .shared-hint { display: none; }
+    .shared-badges {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      margin-top: 3px;
+      padding-bottom: 1px;
+      scrollbar-width: none;
+    }
+    .shared-badges::-webkit-scrollbar { display: none; }
+
+    #stage { padding: 4px 8px; min-height: 36px; }
+    #stage .head { font-size: 12.5px; }
+    #stage .latest { font-size: 10.5px; }
+
+    .panel { padding: 5px 8px; font-size: 11px; line-height: 1.3; }
+    .avatar { width: 30px; height: 30px; font-size: 12px; }
+    .pname { font-size: 12px; }
+    .ptitle { font-size: 9.5px; }
+    .score { font-size: 14px; }
+    .chip { font-size: 10.5px; padding: 0 5px; }
+    .prow { gap: 3px 5px; }
+    .fields {
+      flex-wrap: nowrap;
+      overflow-x: auto;
+      margin-top: 2px;
+      scrollbar-width: none;
+    }
+    .fields::-webkit-scrollbar { display: none; }
+    .pips { display: none; }
+
+    .controls { gap: 4px; }
+    .controls button {
+      padding: 6px 9px;
+      font-size: 12px;
+      min-height: 32px;
+      border-radius: 8px;
+    }
+    #status { font-size: 11px; }
+  }
+
+  @media (max-height: 780px) {
+    #app { padding: 5px 6px; gap: 4px; }
+    .panel { padding: 4px 8px; }
+    .avatar { width: 28px; height: 28px; font-size: 11.5px; }
+    .line { font-size: 10.5px; }
+    .card { width: 92px; min-height: 70px; padding: 4px 5px; font-size: 11px; }
+    .card small { font-size: 9px; line-height: 1.25; }
+  }
 </style>
 </head>
 <body>
-<header>
-  <h1>🏦 メガバンク障害対応カードバトル</h1>
-  <span class="sub">システムは統合された。派閥は統合されていない。</span>
-</header>
-<div id="banner"></div>
-<div id="shared"></div>
-<div id="stage"><div class="head">障害発生。対応を開始してください。</div><div class="latest"></div></div>
-<div class="panel B" id="panel-B"></div>
-<div class="panel C" id="panel-C"></div>
-<div class="panel A me" id="panel-A"></div>
-<div class="controls">
-  <button id="end-turn">ターン終了</button>
-  <button id="restart" class="ghost">最初から</button>
-  <span id="status"></span>
+<div id="app">
+  <header>
+    <div class="hdr-title">
+      <h1>🏦 メガバンク障害対応カードバトル</h1>
+      <span class="sub">システムは統合された。派閥は統合されていない。</span>
+    </div>
+    <div class="hdr-controls">
+      <button type="button" id="sound-toggle" class="hdr-toggle" aria-label="効果音" aria-pressed="false">音 OFF</button>
+      <button type="button" id="motion-toggle" class="hdr-toggle" aria-label="動きを弱くする" aria-pressed="false">動き 通常</button>
+    </div>
+  </header>
+  <div id="shared"></div>
+  <div id="stage"><div class="head">障害発生。対応を開始してください。</div><div class="latest"></div></div>
+  <div class="panel B" id="panel-B"></div>
+  <div class="panel C" id="panel-C"></div>
+  <div class="panel A me" id="panel-A"></div>
+  <div class="controls">
+    <button type="button" id="end-turn">ターン終了</button>
+    <button type="button" id="restart" class="ghost">最初から</button>
+    <button type="button" id="log-btn" class="ghost">ログ</button>
+    <button type="button" id="show-result" class="ghost" hidden>結果内訳</button>
+    <span id="status"></span>
+  </div>
 </div>
-<details><summary>対戦ログ</summary><div id="log"></div></details>
+
 <div id="detail"></div>
+
+<dialog id="result-modal" closedby="any" aria-labelledby="result-title">
+  <h1 id="result-title">対戦結果</h1>
+  <div id="result-body"></div>
+  <form method="dialog" class="modal-actions">
+    <button type="submit" value="replay" id="result-replay" class="play" autofocus>もう一度対戦する</button>
+    <button type="submit" value="close" class="close">盤面を見る</button>
+  </form>
+</dialog>
+
+<dialog id="log-modal" closedby="any" aria-labelledby="log-title">
+  <h1 id="log-title">対戦ログ</h1>
+  <div id="log"></div>
+  <form method="dialog" class="modal-actions">
+    <button type="submit" value="close" class="close" autofocus>閉じる</button>
+  </form>
+</dialog>
 
 <script src="engine/engine.js"></script>
 <script src="engine/cpu.js"></script>
@@ -102,11 +675,19 @@
 <script src="rules.js"></script>
 <script>
 (function () {
+  'use strict';
+
+  // ==================== 1. 定数・辞書 ====================
   var NAMES = { A: 'あなた（旧行A派）', B: '旧行B派', C: '旧行C派' };
   var PERSONA = {
     A: { initial: 'A', title: '現場上がりの統合推進派', creed: '直すのが先。話はそれからだ。' },
     B: { initial: 'B', title: '本部育ちのエリート', creed: '銀行は信用でできている。' },
     C: { initial: 'C', title: '日和見の古株', creed: '嵐が過ぎるのを待つのも仕事だ。' },
+  };
+  var PORTRAITS = {
+    A: 'assets/factions/a.webp',
+    B: 'assets/factions/b.webp',
+    C: 'assets/factions/c.webp',
   };
   var LINES = {
     B: {
@@ -125,7 +706,7 @@
     },
   };
   var TEXT = {
-    A1: '次の障害イベントを無効化', A2: '障害度-3（翌ターン+1）', A3: '暫定稼働を開始・貢献+1',
+    A1: '次の障害イベントを無効化', A2: '障害度-3（翌手番+1）', A3: '暫定稼働を開始・貢献+1',
     A4: '障害度-4・責任+1（1回限り）', A5: '障害度-1・次の発言力-1', A6: '障害度-3・貢献+2',
     A7: '障害度-5・信用-2・責任+2', A8: '場札 障害度-2・貢献+3',
     B1: '場札 毎ターン影響力+1', B2: '発言力+2', B3: '相手の責任+2（自分の復旧が条件）',
@@ -133,7 +714,7 @@
     B7: '信用+1・復旧が遅れる', B8: '自分の責任-2', B9: '首位の場札を全破壊・影響力-2',
     B10: 'UR 全ての場札を破壊', B11: '場札 発言力の上限+1',
     C1: '信用+2・次の発言力-2', C2: '信用+1・責任+1（照会も防ぐ）', C3: '信用+1',
-    C4: '場札 対外対応を積む', C5: '首位の影響力-2', C6: '信用+2（3ターンで直らなければ信用-3）'
+    C4: '場札 対外対応を積む', C5: '首位の影響力-2', C6: '信用+2（3手番後に未収束なら信用-3）'
   };
   var FLAVOR = {
     A1: '原因が分かるまで、誰も帰れない。', A2: '昨日の状態に戻す。それが一番速い。', A3: '完全でなくていい。まず、動かす。',
@@ -146,27 +727,809 @@
     C1: '謝る順番にも、作法がある。', C2: '報告は早く、正しく、短く。', C3: 'お客様には、まず一報を。',
     C4: '一字一句が、明日の見出しになる。', C5: 'よそは、通常営業らしいですよ。', C6: '見込みを言った以上、守らなければならない。'
   };
+  var EVENT_TEXT = {
+    D1: '障害度+2',
+    D2: '次ラウンドまで復旧-1',
+    D3: '信用-2',
+    D4: '信用-1・全員の次発言力-1',
+    D5: '次ラウンドまでA4使用不可',
+    D6: '責任最多+1・最少の影響力+2',
+    D7: '今R中に対外未対応なら信用-2',
+    D8: '全員の責任+1（C2手札で回避）',
+    D9: '全員手札ランダム1枚捨札',
+    D10: '障害度+1',
+    D11: '信用-2・次発言力-1（C2手札で回避）',
+  };
   var TYPE_LABEL = { A: '復旧', B: '派閥', C: '対外' };
+
+  function escapeHtml(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  function storageGet(key) {
+    try { return window.localStorage ? window.localStorage.getItem(key) : null; } catch (e) { return null; }
+  }
+  function storageSet(key, val) {
+    try { if (window.localStorage) window.localStorage.setItem(key, val); } catch (e) {}
+  }
+
+  // ==================== 2. Sound モジュール（WebAudio 合成） ====================
+  var Sound = (function () {
+    var STORAGE_KEY = 'megabank.sound';
+    var MIN_INTERVAL = 50;
+    var MAX_LATENCY = 250;
+    var enabled = storageGet(STORAGE_KEY) === 'on';
+    var ctx = null;
+    var masterGain = null;
+    var compressor = null;
+    var noiseBuffer = null;
+    var lastPlayedAt = {};
+    var activeNodes = new Set();
+    var generation = 0;
+
+    function getAudioCtor() {
+      return window.AudioContext || window.webkitAudioContext || null;
+    }
+
+    function ensureContext() {
+      var Ctor = getAudioCtor();
+      if (!Ctor) return null;
+      try {
+        if (!ctx) {
+          ctx = new Ctor();
+          masterGain = ctx.createGain();
+          masterGain.gain.value = enabled ? 0.32 : 0;
+          if (ctx.createDynamicsCompressor) {
+            compressor = ctx.createDynamicsCompressor();
+            masterGain.connect(compressor);
+            compressor.connect(ctx.destination);
+          } else {
+            masterGain.connect(ctx.destination);
+          }
+        }
+        if (masterGain) masterGain.gain.value = enabled ? 0.32 : 0;
+        if (!noiseBuffer && ctx.createBuffer) {
+          var len = Math.max(1, Math.floor(ctx.sampleRate * 0.5));
+          noiseBuffer = ctx.createBuffer(1, len, ctx.sampleRate);
+          var data = noiseBuffer.getChannelData(0);
+          var seed = 13579;
+          for (var i = 0; i < len; i++) {
+            seed = (seed * 48271) % 2147483647;
+            data[i] = (seed / 2147483647) * 2 - 1;
+          }
+        }
+        return ctx;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    function trackNode(node) {
+      activeNodes.add(node);
+      node.onended = function () {
+        activeNodes.delete(node);
+        try { node.disconnect(); } catch (e) {}
+      };
+    }
+
+    function stopAll() {
+      generation += 1;
+      if (masterGain) {
+        try { masterGain.gain.value = 0; } catch (e) {}
+      }
+      activeNodes.forEach(function (node) {
+        try { node.stop(0); } catch (e) {}
+        try { node.disconnect(); } catch (e) {}
+      });
+      activeNodes.clear();
+    }
+
+    function playTone(c, startTime, type, f0, f1, dur, peakGain) {
+      var osc = c.createOscillator();
+      var g = c.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(f0, startTime);
+      if (f1 != null && f1 !== f0) {
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), startTime + dur);
+      }
+      g.gain.setValueAtTime(0.0001, startTime);
+      g.gain.linearRampToValueAtTime(peakGain, startTime + Math.min(0.012, dur * 0.25));
+      g.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+      osc.connect(g);
+      g.connect(masterGain);
+      trackNode(osc);
+      osc.start(startTime);
+      osc.stop(startTime + dur + 0.02);
+    }
+
+    function playNoise(c, startTime, f0, f1, dur, peakGain, q) {
+      if (!noiseBuffer) return;
+      var src = c.createBufferSource();
+      src.buffer = noiseBuffer;
+      var filter = c.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.Q.value = q || 1.2;
+      filter.frequency.setValueAtTime(f0, startTime);
+      if (f1 != null && f1 !== f0) {
+        filter.frequency.exponentialRampToValueAtTime(Math.max(40, f1), startTime + dur);
+      }
+      var g = c.createGain();
+      g.gain.setValueAtTime(0.0001, startTime);
+      g.gain.linearRampToValueAtTime(peakGain, startTime + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, startTime + dur);
+      src.connect(filter);
+      filter.connect(g);
+      g.connect(masterGain);
+      trackNode(src);
+      src.start(startTime);
+      src.stop(startTime + dur + 0.02);
+    }
+
+    function emit(kind, c) {
+      var t = c.currentTime;
+      switch (kind) {
+        case 'play':
+          playNoise(c, t, 2400, 1100, 0.06, 0.16, 1.4);
+          playTone(c, t, 'triangle', 520, 660, 0.08, 0.30);
+          break;
+        case 'playUR':
+          playNoise(c, t, 1800, 600, 0.16, 0.18, 1.1);
+          playTone(c, t, 'sawtooth', 220, 440, 0.16, 0.22);
+          playTone(c, t + 0.04, 'triangle', 660, 880, 0.22, 0.30);
+          break;
+        case 'event':
+          playTone(c, t, 'sawtooth', 440, 220, 0.14, 0.22);
+          playTone(c, t + 0.02, 'sine', 130, 52, 0.22, 0.38);
+          playNoise(c, t, 1000, 260, 0.12, 0.22, 1.0);
+          break;
+        case 'negate':
+          playTone(c, t, 'triangle', 660, 660, 0.09, 0.28);
+          playTone(c, t + 0.08, 'triangle', 880, 880, 0.14, 0.30);
+          break;
+        case 'win':
+          [523, 659, 784, 1046].forEach(function (freq, i) {
+            playTone(c, t + i * 0.09, 'triangle', freq, freq, 0.18, 0.28);
+          });
+          break;
+        case 'lose':
+          [392, 311, 233].forEach(function (freq, i) {
+            playTone(c, t + i * 0.11, 'triangle', freq, freq, 0.20, 0.26);
+          });
+          break;
+        case 'allLose':
+          [392, 311, 233].forEach(function (freq, i) {
+            playTone(c, t + i * 0.11, 'triangle', freq, freq, 0.22, 0.24);
+          });
+          playTone(c, t + 0.05, 'sine', 110, 48, 0.42, 0.40);
+          break;
+      }
+    }
+
+    function play(kind) {
+      if (!enabled) return;
+      var nowMs = (window.performance && performance.now) ? performance.now() : Date.now();
+      if (lastPlayedAt[kind] != null && (nowMs - lastPlayedAt[kind]) < MIN_INTERVAL) return;
+      lastPlayedAt[kind] = nowMs;
+
+      var c = ensureContext();
+      if (!c) return;
+      var myGen = generation;
+      try {
+        if (c.state === 'suspended' && typeof c.resume === 'function') {
+          var p = c.resume();
+          if (p && typeof p.then === 'function') {
+            p.then(function () {
+              if (!enabled || myGen !== generation) return;
+              var elapsed = ((window.performance && performance.now) ? performance.now() : Date.now()) - nowMs;
+              if (elapsed > MAX_LATENCY) return;
+              try { emit(kind, c); } catch (e) {}
+            }, function () {});
+            return;
+          }
+        }
+        emit(kind, c);
+      } catch (e) {}
+    }
+
+    function syncButton() {
+      var btn = document.getElementById('sound-toggle');
+      if (!btn) return;
+      btn.setAttribute('aria-pressed', enabled ? 'true' : 'false');
+      btn.textContent = enabled ? '音 ON' : '音 OFF';
+    }
+
+    function setEnabled(next) {
+      enabled = !!next;
+      storageSet(STORAGE_KEY, enabled ? 'on' : 'off');
+      if (enabled) {
+        var c = ensureContext();
+        if (c && c.state === 'suspended' && typeof c.resume === 'function') {
+          try { c.resume(); } catch (e) {}
+        }
+      } else {
+        stopAll();
+      }
+      syncButton();
+    }
+
+    function init() {
+      syncButton();
+      var btn = document.getElementById('sound-toggle');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          setEnabled(!enabled);
+        });
+      }
+    }
+
+    return { init: init, play: play, setEnabled: setEnabled, isEnabled: function () { return enabled; }, stopAll: stopAll };
+  })();
+
+  // ==================== 3. Motion モジュール（演出・トグル） ====================
+  var Motion = (function () {
+    var STORAGE_KEY = 'megabank.motion';
+    var saved = storageGet(STORAGE_KEY);
+    var mode = 'normal';
+    if (saved === 'normal' || saved === 'reduced') {
+      mode = saved;
+    } else if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      mode = 'reduced';
+    }
+
+    var metricHighlights = {}; // key -> { cls, pop, timer }
+    var stageTimer = null;
+    var shakeTimer = null;
+
+    function applyMode() {
+      document.documentElement.dataset.motion = mode;
+      var btn = document.getElementById('motion-toggle');
+      if (btn) {
+        btn.setAttribute('aria-pressed', mode === 'reduced' ? 'true' : 'false');
+        btn.textContent = mode === 'reduced' ? '動き 弱い' : '動き 通常';
+      }
+      if (mode === 'reduced') {
+        var app = document.getElementById('app');
+        if (app) app.classList.remove('fx-shake');
+        var stage = document.getElementById('stage');
+        if (stage) stage.classList.remove('fx-stage-pulse', 'fx-stage-pulse-ev');
+        Object.keys(metricHighlights).forEach(function (k) {
+          metricHighlights[k].pop = false;
+        });
+        document.querySelectorAll('.fx-val-pop').forEach(function (el) {
+          el.classList.remove('fx-val-pop');
+        });
+      }
+    }
+
+    function clearMetrics() {
+      Object.keys(metricHighlights).forEach(function (k) {
+        clearTimeout(metricHighlights[k].timer);
+      });
+      metricHighlights = {};
+    }
+
+    function pulseStage(isEvent) {
+      var stage = document.getElementById('stage');
+      if (!stage) return;
+      stage.classList.remove('fx-stage-pulse', 'fx-stage-pulse-ev');
+      if (mode !== 'normal') return;
+      void stage.offsetWidth;
+      var cls = isEvent ? 'fx-stage-pulse-ev' : 'fx-stage-pulse';
+      stage.classList.add(cls);
+      clearTimeout(stageTimer);
+      stageTimer = setTimeout(function () {
+        stage.classList.remove('fx-stage-pulse', 'fx-stage-pulse-ev');
+      }, 480);
+    }
+
+    function shakeApp() {
+      if (mode !== 'normal') return;
+      var app = document.getElementById('app');
+      if (!app) return;
+      app.classList.remove('fx-shake');
+      void app.offsetWidth;
+      app.classList.add('fx-shake');
+      clearTimeout(shakeTimer);
+      shakeTimer = setTimeout(function () {
+        app.classList.remove('fx-shake');
+      }, 340);
+    }
+
+    function recordMetricDeltas(prev, curr) {
+      if (!prev || !curr) return;
+      Object.keys(curr).forEach(function (key) {
+        if (prev[key] == null || curr[key] === prev[key]) return;
+        var delta = curr[key] - prev[key];
+        var cls = 'fx-val-note';
+        if (key === 'shared:severity' || key.endsWith(':resp')) {
+          cls = delta < 0 ? 'fx-val-good' : 'fx-val-bad';
+        } else if (key.endsWith(':energy')) {
+          cls = delta > 0 ? 'fx-val-good' : 'fx-val-note';
+        } else {
+          cls = delta > 0 ? 'fx-val-good' : 'fx-val-bad';
+        }
+        if (metricHighlights[key]) clearTimeout(metricHighlights[key].timer);
+        metricHighlights[key] = {
+          cls: cls,
+          pop: mode === 'normal',
+          timer: setTimeout(function () {
+            delete metricHighlights[key];
+            var node = document.querySelector('[data-metric="' + key + '"]');
+            if (node) node.classList.remove('fx-val-good', 'fx-val-bad', 'fx-val-note', 'fx-val-pop');
+          }, 650),
+        };
+      });
+    }
+
+    function applyMetricClasses(root) {
+      var scope = root || document;
+      scope.querySelectorAll('[data-metric]').forEach(function (el) {
+        var key = el.getAttribute('data-metric');
+        var hl = metricHighlights[key];
+        el.classList.remove('fx-val-good', 'fx-val-bad', 'fx-val-note', 'fx-val-pop');
+        if (!hl) return;
+        el.classList.add(hl.cls);
+        if (hl.pop && mode === 'normal') {
+          el.classList.add('fx-val-pop');
+        }
+      });
+    }
+
+    function init() {
+      applyMode();
+      var btn = document.getElementById('motion-toggle');
+      if (btn) {
+        btn.addEventListener('click', function () {
+          mode = mode === 'normal' ? 'reduced' : 'normal';
+          storageSet(STORAGE_KEY, mode);
+          applyMode();
+        });
+      }
+    }
+
+    return {
+      init: init,
+      getMode: function () { return mode; },
+      pulseStage: pulseStage,
+      shakeApp: shakeApp,
+      recordMetricDeltas: recordMetricDeltas,
+      applyMetricClasses: applyMetricClasses,
+      clearMetrics: clearMetrics,
+    };
+  })();
+
+  // ==================== 4. PortraitManager ====================
+  var PortraitManager = (function () {
+    var failed = { A: false, B: false, C: false };
+    var cache = {};
+
+    function markFailed(id) {
+      if (failed[id]) return;
+      failed[id] = true;
+      document.querySelectorAll('.avatar[data-faction="' + id + '"]').forEach(function (box) {
+        box.textContent = PERSONA[id].initial;
+      });
+    }
+
+    function getPanelImage(id) {
+      if (failed[id]) return null;
+      if (!cache[id]) {
+        var img = document.createElement('img');
+        img.src = PORTRAITS[id];
+        img.alt = '';
+        img.decoding = 'async';
+        img.addEventListener('error', function () { markFailed(id); });
+        cache[id] = img;
+      }
+      var cached = cache[id];
+      if (cached.complete && cached.naturalWidth === 0) {
+        markFailed(id);
+        return null;
+      }
+      return cached;
+    }
+
+    function buildAvatar(id, extraClass, useCache) {
+      var span = document.createElement('span');
+      span.className = 'avatar ' + id + (extraClass ? ' ' + extraClass : '');
+      span.setAttribute('data-faction', id);
+      span.setAttribute('aria-hidden', 'true');
+      if (failed[id]) {
+        span.textContent = PERSONA[id].initial;
+        return span;
+      }
+      var img = useCache ? getPanelImage(id) : (function () {
+        var el = document.createElement('img');
+        el.src = PORTRAITS[id];
+        el.alt = '';
+        el.decoding = 'async';
+        el.addEventListener('error', function () { markFailed(id); });
+        return el;
+      })();
+      if (!img || (img.complete && img.naturalWidth === 0)) {
+        markFailed(id);
+        span.textContent = PERSONA[id].initial;
+        return span;
+      }
+      span.appendChild(img);
+      return span;
+    }
+
+    return { buildAvatar: buildAvatar, isFailed: function (id) { return failed[id]; } };
+  })();
+
+  // ==================== 5. 状態分析・イベント検知ヘルパー ====================
   var game = null;
   var busy = false;
   var selectedUid = null;
-
-  function newGame() {
-    game = CardBattleEngine.createGame({
-      rules: MegabankRules.buildRules(MegabankCards.buildDeckIds(), MegabankCards.buildEventIds()),
-      cardDefs: MegabankCards.buildCards(),
-      players: [{ id: 'A', name: NAMES.A }, { id: 'B', name: NAMES.B }, { id: 'C', name: NAMES.C }],
-      seed: Math.floor(Math.random() * 1000000) + 1,
-    });
-    game.start();
-    busy = false;
-    selectedUid = null;
-    closeDetail();
-    render();
-  }
+  var uiLog = [];
+  var lastMetrics = null;
+  var resultShown = false;
+  var gameGen = 0;
 
   function score(p) { return p.resources.contrib + p.resources.inf - p.resources.resp * 2; }
 
+  function countCardInDiscard(playerId, defId) {
+    var p = game.playerById(playerId);
+    if (!p) return 0;
+    var n = 0;
+    for (var i = 0; i < p.zones.discard.length; i++) {
+      if (p.zones.discard[i].defId === defId) n += 1;
+    }
+    return n;
+  }
+
+  function classifyDelayed(d) {
+    var e0 = d && d.effects && d.effects[0];
+    if (e0 && e0.op === 'resource.add' && e0.resource === 'severity' && e0.amount > 0) {
+      return { kind: 'A2', amount: e0.amount };
+    }
+    if (e0 && e0.op === 'flow.branch' && e0.if && e0.if.resource === 'severity') {
+      var then0 = e0.then && e0.then[0];
+      var penalty = (then0 && then0.amount) ? Math.abs(then0.amount) : 3;
+      return { kind: 'C6', amount: penalty };
+    }
+    return { kind: 'other', amount: 0 };
+  }
+
+  function captureMetrics() {
+    var s = game.state.shared.resources;
+    var m = {
+      'shared:credit': s.credit,
+      'shared:severity': s.severity,
+    };
+    ['A', 'B', 'C'].forEach(function (id) {
+      var p = game.playerById(id);
+      m[id + ':score'] = score(p);
+      m[id + ':contrib'] = p.resources.contrib;
+      m[id + ':inf'] = p.resources.inf;
+      m[id + ':resp'] = p.resources.resp;
+      m[id + ':energy'] = p.resources.energy;
+    });
+    return m;
+  }
+
+  function captureSnapshot() {
+    var env = game.state.environment.zones;
+    return {
+      turn: game.state.turn,
+      deckLen: env.deck.length,
+      discardLen: env.discard.length,
+      negateEvent: game.state.shared.resources.negateEvent,
+      c2Discard: {
+        A: countCardInDiscard('A', 'C2'),
+        B: countCardInDiscard('B', 'C2'),
+        C: countCardInDiscard('C', 'C2'),
+      },
+      logLen: game.state.log.length,
+      over: game.state.over,
+      firingDelayed: game.state.delayed
+        .filter(function (d) { return d.turnsLeft === 1; })
+        .map(classifyDelayed),
+    };
+  }
+
+  function appendLogEntries(entries) {
+    entries.forEach(function (e) {
+      if (e.type === 'play') {
+        var def = game.cardDefs[e.card];
+        if (def && def.type === 'D') {
+          uiLog.push({
+            ev: true, kind: 'event',
+            head: '⚡ 障害イベント 《' + def.name + '》 発生！',
+            text: '⚡ 障害イベント 《' + def.name + '》',
+          });
+        } else {
+          uiLog.push({
+            ev: false, kind: 'play',
+            head: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》 を発動！',
+            text: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》',
+          });
+        }
+      } else if (e.type === 'end') {
+        uiLog.push({ ev: false, kind: 'end', head: '対戦終了', text: '対戦終了' });
+      }
+    });
+  }
+
+  function processStepAfterAdvance(snap, isInit) {
+    var newLogs = game.state.log.slice(snap.logLen);
+    var phaseIdx = newLogs.findIndex(function (e) { return e.type === 'phase'; });
+    var prePhase = phaseIdx === -1 ? newLogs : newLogs.slice(0, phaseIdx);
+    var postPhase = phaseIdx === -1 ? [] : newLogs.slice(phaseIdx);
+
+    // Delayed effects消化ログ（実差分チェック）
+    if (!isInit && snap.firingDelayed.length > 0 && !snap.over) {
+      var journalistIdx = -1;
+      for (var i = 0; i < prePhase.length; i++) {
+        var e = prePhase[i];
+        if (e.type === 'resource' && e.resource === 'journalist' && e.from === 1 && e.to === 0) {
+          journalistIdx = i;
+        }
+      }
+      var endedBeforeDelayed = false;
+      if (journalistIdx >= 0) {
+        endedBeforeDelayed = prePhase.slice(0, journalistIdx + 1).some(function (x) { return x.type === 'end'; });
+      }
+      if (!endedBeforeDelayed) {
+        var delayedSlice = journalistIdx >= 0 ? prePhase.slice(journalistIdx + 1) : prePhase;
+        var creditLoss = 0;
+        var sevGain = 0;
+        delayedSlice.forEach(function (x) {
+          if (x.type === 'resource' && x.resource === 'credit' && x.to < x.from) {
+            creditLoss += (x.from - x.to);
+          }
+          if (x.type === 'resource' && x.resource === 'severity' && x.to > x.from) {
+            sevGain += (x.to - x.from);
+          }
+        });
+        var remCreditLoss = creditLoss;
+        var remSevGain = sevGain;
+        var curSev = game.state.shared.resources.severity;
+        var curCredit = game.state.shared.resources.credit;
+
+        snap.firingDelayed.forEach(function (item) {
+          if (item.kind === 'C6') {
+            if (remCreditLoss > 0) {
+              var actualLoss = Math.min(item.amount, remCreditLoss);
+              remCreditLoss -= actualLoss;
+              uiLog.push({
+                ev: true, kind: 'delayed',
+                head: '⏰ 《復旧見込みの公表》期限：未収束のため信用-' + actualLoss,
+                text: '⏰ 《復旧見込みの公表》期限：未収束のため信用-' + actualLoss,
+              });
+            } else if (curSev === 0 && curCredit > 0) {
+              uiLog.push({
+                ev: false, kind: 'delayed-ok',
+                head: '⏰ 《復旧見込みの公表》期限：収束済みのためペナルティなし',
+                text: '⏰ 《復旧見込みの公表》期限：収束済みのためペナルティなし',
+              });
+            }
+          } else if (item.kind === 'A2') {
+            if (remSevGain > 0) {
+              var actualGain = Math.min(item.amount, remSevGain);
+              remSevGain -= actualGain;
+              uiLog.push({
+                ev: true, kind: 'delayed',
+                head: '⏳ 《切り戻し》再発：障害度+' + actualGain,
+                text: '⏳ 《切り戻し》再発：障害度+' + actualGain,
+              });
+            }
+          }
+        });
+      }
+    }
+
+    // prePhase の終了ログ等を取り込む
+    appendLogEntries(prePhase);
+
+    // 障害イベント新規発生判定
+    var env = game.state.environment.zones;
+    var currTurn = game.state.turn;
+    var currDiscardLen = env.discard.length;
+    var isNewEvent = currTurn > snap.turn && currTurn <= 12 && (
+      currDiscardLen === snap.discardLen + 1 ||
+      (snap.deckLen === 0 && snap.discardLen > 0 && currDiscardLen === 1)
+    );
+
+    if (isNewEvent) {
+      var card = env.discard[currDiscardLen - 1];
+      var def = card && game.cardDefs[card.defId];
+      if (def) {
+        var a1Negated = snap.negateEvent >= 1 && game.state.shared.resources.negateEvent === 0;
+        var c2AvoidedBy = null;
+        if (!a1Negated && (def.id === 'D8' || def.id === 'D11')) {
+          ['A', 'B', 'C'].forEach(function (pid) {
+            if (!c2AvoidedBy && countCardInDiscard(pid, 'C2') > snap.c2Discard[pid]) {
+              c2AvoidedBy = pid;
+            }
+          });
+        }
+        if (a1Negated) {
+          uiLog.push({
+            ev: false, kind: 'negate',
+            head: '🛡️ 障害イベント 《' + def.name + '》 を無効化（原因究明）',
+            text: '🛡️ 《' + def.name + '》 無効化（原因究明）',
+          });
+          if (!isInit) {
+            Motion.pulseStage(false);
+            Sound.play('negate');
+          }
+        } else if (c2AvoidedBy) {
+          uiLog.push({
+            ev: false, kind: 'negate',
+            head: '🛡️ 障害イベント 《' + def.name + '》 を回避（' + NAMES[c2AvoidedBy] + '・金融庁報告）',
+            text: '🛡️ 《' + def.name + '》 回避（' + NAMES[c2AvoidedBy] + '・金融庁報告）',
+          });
+          if (!isInit) {
+            Motion.pulseStage(false);
+            Sound.play('negate');
+          }
+        } else {
+          var effDesc = EVENT_TEXT[def.id] ? '（' + EVENT_TEXT[def.id] + '）' : '';
+          uiLog.push({
+            ev: true, kind: 'event',
+            head: '⚡ 障害イベント 《' + def.name + '》 発生！' + effDesc,
+            text: '⚡ 障害イベント 《' + def.name + '》' + effDesc,
+          });
+          if (!isInit && currTurn >= 2) {
+            Motion.pulseStage(true);
+            Motion.shakeApp();
+            Sound.play('event');
+          }
+        }
+      }
+    }
+
+    appendLogEntries(postPhase);
+
+    if (!isInit && !snap.over && game.state.over) {
+      playEndSound();
+    }
+  }
+
+  function playEndSound() {
+    var w = game.state.winner;
+    if (w === 'all-lose') Sound.play('allLose');
+    else if (w === 'A') Sound.play('win');
+    else Sound.play('lose');
+  }
+
+  function buildSharedBadges() {
+    var s = game.state.shared.resources;
+    var badges = [];
+    var anyOutward = game.state.players.some(function (p) {
+      return p.states.some(function (st) { return st.id === 'outward'; });
+    });
+
+    game.state.delayed.forEach(function (d) {
+      var info = classifyDelayed(d);
+      if (info.kind === 'A2') {
+        badges.push({ cls: 'warn', text: '⏳ 切り戻し再発 障害+' + info.amount + ' (残' + d.turnsLeft + '手番)' });
+      } else if (info.kind === 'C6') {
+        badges.push({ cls: 'danger', text: '⏰ 復旧見込み期限 信用-' + info.amount + ' (残' + d.turnsLeft + '手番)' });
+      } else {
+        badges.push({ cls: 'warn', text: '遅延効果 (残' + d.turnsLeft + '手番)' });
+      }
+    });
+
+    if (s.credit <= 3 && s.credit > 0) {
+      badges.push({ cls: 'danger', text: '⚠️ 信用低下 (' + s.credit + ')' });
+    }
+    if (s.journalist >= 1) {
+      if (!anyOutward) {
+        badges.push({ cls: 'danger', text: '📰 記者期限: 今R対外必須(信用-2)' });
+      } else {
+        badges.push({ cls: 'ok', text: '📰 記者対応済' });
+      }
+    }
+    if (s.recPenalty >= 1) {
+      badges.push({ cls: 'warn', text: '⚠️ 原因不明: 復旧-1' });
+    }
+    if (s.banA4 >= 1) {
+      badges.push({ cls: 'warn', text: '🚫 A4使用不可' });
+    }
+    if (s.negateEvent >= 1) {
+      badges.push({ cls: 'ok', text: '🛡️ 次イベント無効' });
+    }
+    if (s.provisional >= 1) {
+      badges.push({ cls: 'info', text: '暫定稼働中' });
+    }
+    return badges;
+  }
+
+  function buildPlayerBadges(player) {
+    var badges = [];
+    if (player.states.some(function (st) { return st.id === 'halveRecovery'; })) {
+      badges.push({ cls: 'warn', text: '⏳ 次復旧半減' });
+    }
+    if (player.states.some(function (st) { return st.id === 'recoveryMinus'; })) {
+      badges.push({ cls: 'warn', text: '⚠️ 次復旧-1' });
+    }
+    if (player.resources.energyAdj < 0) {
+      badges.push({ cls: 'warn', text: '⚡ 次発言力' + player.resources.energyAdj });
+    }
+    if (player.states.some(function (st) { return st.id === 'outward'; })) {
+      badges.push({ cls: 'ok', text: '📢 対外済' });
+    }
+    return badges;
+  }
+
+  function buildResultData() {
+    var state = game.state;
+    var s = state.shared.resources;
+    var winner = state.winner;
+    var ranked = state.players.slice().sort(function (a, b) {
+      return score(b) - score(a) || a.resources.resp - b.resources.resp;
+    });
+    var endRound = Math.min(state.turn, 12);
+    var category = '';
+    var reason = '';
+    var isAllLose = winner === 'all-lose';
+
+    if (s.credit <= 0) {
+      category = '共通敗北（信用崩壊）';
+      reason = '銀行の信用が 0 になりました。全派閥の共通敗北です。' +
+        (s.severity <= 0 ? '（障害度 0 と同時でも信用崩壊が優先されます）' : '');
+    } else if (s.severity <= 0) {
+      category = '完全復旧エンド';
+      reason = 'ラウンド ' + endRound + ' で障害度 0 に収束（完全復旧）。スコア判定により ' + NAMES[winner] + ' の勝利です。';
+    } else if (state.turn > 12 && s.severity >= 9) {
+      category = '共通敗北（時間切れ・障害拡大）';
+      reason = '12ラウンド終了時点で障害度 ' + s.severity + '（9以上）となり、暫定稼働の有無にかかわらず共通敗北です。';
+    } else if (state.turn > 12 && s.severity >= 7 && s.provisional < 1) {
+      category = '共通敗北（時間切れ・暫定稼働なし）';
+      reason = '12ラウンド終了時点で障害度 ' + s.severity + '（7〜8）で、暫定稼働が立っていなかったため共通敗北です。';
+    } else if (state.turn > 12) {
+      category = '暫定エンド';
+      reason = s.severity >= 7
+        ? '12ラウンド終了時点で障害度 ' + s.severity + '。暫定稼働により共通敗北を免れ、暫定エンドとしてスコア判定で ' + NAMES[winner] + ' が勝利しました。'
+        : '12ラウンド終了時点で障害度 ' + s.severity + '（6以下）。暫定エンドとしてスコア判定で ' + NAMES[winner] + ' が勝利しました。';
+    } else {
+      category = isAllLose ? '共通敗北' : '決着';
+      reason = isAllLose ? '共通敗北で対戦が終了しました。' : NAMES[winner] + ' の勝利です。';
+    }
+
+    var tieNote = '';
+    if (!isAllLose && ranked.length >= 2 && score(ranked[0]) === score(ranked[1])) {
+      if (ranked[0].resources.resp < ranked[1].resources.resp) {
+        tieNote = '※ 同点のため責任の低い ' + NAMES[winner] + ' が優先されました';
+      } else {
+        tieNote = '※ スコア・責任とも同点のため派閥順（A→B→C）により ' + NAMES[winner] + ' が優先されました';
+      }
+    }
+
+    var title = isAllLose ? '💥 共通敗北' : (winner === 'A' ? '🏆 あなたの勝利！' : '🏆 勝者: ' + NAMES[winner]);
+    return {
+      title: title,
+      category: category,
+      reason: reason,
+      tieNote: tieNote,
+      isAllLose: isAllLose,
+      winner: winner,
+      endRound: endRound,
+      credit: s.credit,
+      severity: s.severity,
+      provisional: s.provisional >= 1,
+      rows: ranked.map(function (p, idx) {
+        return {
+          rank: idx + 1,
+          id: p.id,
+          name: NAMES[p.id],
+          contrib: p.resources.contrib,
+          inf: p.resources.inf,
+          resp: p.resources.resp,
+          score: score(p),
+        };
+      }),
+    };
+  }
+
+  // ==================== 6. UI 描画・制御 ====================
   function bMode() {
     var credit = game.state.shared.resources.credit;
     if (credit >= 7) return 'greedy';
@@ -178,128 +1541,292 @@
     if (id === 'C') return '<span class="mode">日和見</span>';
     if (id !== 'B') return '';
     var m = bMode();
-    if (m === 'greedy') return '<span class="mode greedy">強欲モード</span>';
-    if (m === 'titfortat') return '<span class="mode">しっぺ返しモード</span>';
-    return '<span class="mode panic">パニック（復旧最優先）</span>';
+    if (m === 'greedy') return '<span class="mode greedy">強欲</span>';
+    if (m === 'titfortat') return '<span class="mode">しっぺ返し</span>';
+    return '<span class="mode panic">パニック</span>';
   }
 
   function lineFor(id) {
     if (game.state.over) {
-      if (game.state.winner === id) return LINES[id] && LINES[id].win;
-      if (game.state.winner === 'all-lose') return LINES[id] && LINES[id].lose;
-      return LINES[id] && LINES[id].lose;
+      return LINES[id] && (game.state.winner === id ? LINES[id].win : LINES[id].lose);
     }
-    if (id === 'B') {
-      if (game.state.turn <= 1) return LINES.B.start;
-      return LINES.B[bMode()];
-    }
-    if (id === 'C') {
-      return game.state.shared.resources.severity >= 15 ? LINES.C.hot : LINES.C.start;
-    }
+    if (id === 'B') return game.state.turn <= 1 ? LINES.B.start : LINES.B[bMode()];
+    if (id === 'C') return game.state.shared.resources.severity >= 15 ? LINES.C.hot : LINES.C.start;
     return '';
   }
 
-  function playerPanel(id) {
+  function renderShared() {
+    var s = game.state.shared.resources;
+    var creditPct = Math.max(0, Math.min(100, s.credit * 10));
+    var sevPct = Math.max(0, Math.min(100, s.severity / 30 * 100));
+    var badges = buildSharedBadges();
+    var badgeHtml = badges.length
+      ? '<div class="shared-badges">' + badges.map(function (b) {
+          return '<span class="sbadge ' + b.cls + '">' + escapeHtml(b.text) + '</span>';
+        }).join('') + '</div>'
+      : '';
+    var sharedEl = document.getElementById('shared');
+    sharedEl.innerHTML =
+      '<div class="gauges">' +
+      '<span class="gauge">信用 <span class="val" data-metric="shared:credit">' + s.credit + '</span>' +
+      '<span class="bar"><div style="width:' + creditPct + '%;background:' + (s.credit <= 3 ? '#ff6e6e' : '#6fd598') + '"></div></span></span>' +
+      '<span class="gauge">障害度 <span class="val" data-metric="shared:severity">' + s.severity + '</span>' +
+      '<span class="bar"><div style="width:' + sevPct + '%;background:' + (s.severity >= 9 ? '#ff6e6e' : '#ff9d5c') + '"></div></span></span>' +
+      '<span style="white-space:nowrap">R ' + Math.min(game.state.turn, 12) + '/12</span>' +
+      '<span class="shared-hint">スコア＝貢献＋影響力−責任×2／信用0で全員敗北</span>' +
+      '</div>' + badgeHtml;
+    Motion.applyMetricClasses(sharedEl);
+  }
+
+  function renderPanel(id) {
     var p = game.playerById(id);
     var el = document.getElementById('panel-' + id);
     var per = PERSONA[id];
-    var chips = p.zones.field.map(function (c) { return '<span class="fchip">《' + game.cardDefs[c.defId].name + '》</span>'; }).join('');
+    var fieldChips = p.zones.field.map(function (c) {
+      return '<span class="fchip">《' + escapeHtml(game.cardDefs[c.defId].name) + '》</span>';
+    }).join('');
+    var pBadges = buildPlayerBadges(p).map(function (b) {
+      return '<span class="sbadge ' + b.cls + '">' + escapeHtml(b.text) + '</span>';
+    }).join('');
+    var chips = fieldChips + pBadges;
     if (!chips) chips = '<span class="fchip empty">場は空</span>';
     var pips = '';
     for (var i = 0; i < Math.min(p.resources.energy, 10); i++) pips += '●';
     var line = lineFor(id);
-    var html = '<div class="prow"><span class="avatar ' + id + '">' + per.initial + '</span>' +
-      '<span><span class="pname">' + NAMES[id] + '</span> <span class="ptitle">' + per.title + '</span></span>' + modeChip(id) +
-      '<span class="score">' + score(p) + '</span>' +
-      '<span class="chip">貢献 ' + p.resources.contrib + '</span>' +
-      '<span class="chip">影響力 ' + p.resources.inf + '</span>' +
-      '<span class="chip resp">責任 ' + p.resources.resp + '</span>' +
-      '<span class="pips" title="発言力">' + pips + '</span><span>発言力 ' + p.resources.energy + '</span>' +
-      (id === 'A' ? '' : '<span>手札 ' + p.zones.hand.length + '枚</span>') +
-      '</div>' +
-      (line ? '<div class="line">「' + line + '」</div>' : '<div class="line">信条：' + per.creed + '</div>') +
-      '<div class="fields">' + chips + '</div>';
-    if (id === 'A') html += '<div id="my-hand"></div>';
-    el.innerHTML = html;
+
+    el.innerHTML = '';
+    var prow = document.createElement('div');
+    prow.className = 'prow';
+    var ident = document.createElement('span');
+    ident.className = 'pident';
+    ident.appendChild(PortraitManager.buildAvatar(id, '', true));
+    var nameWrap = document.createElement('span');
+    nameWrap.innerHTML = '<span class="pname">' + escapeHtml(NAMES[id]) + '</span> <span class="ptitle">' + escapeHtml(per.title) + '</span>';
+    ident.appendChild(nameWrap);
+    prow.appendChild(ident);
+
+    var stats = document.createElement('span');
+    stats.style.display = 'contents';
+    stats.innerHTML = modeChip(id) +
+      '<span class="score"><span class="val" data-metric="' + id + ':score">' + score(p) + '</span></span>' +
+      '<span class="chip">貢献 <span class="val" data-metric="' + id + ':contrib">' + p.resources.contrib + '</span></span>' +
+      '<span class="chip">影響力 <span class="val" data-metric="' + id + ':inf">' + p.resources.inf + '</span></span>' +
+      '<span class="chip resp">責任 <span class="val" data-metric="' + id + ':resp">' + p.resources.resp + '</span></span>' +
+      '<span class="pips" title="発言力">' + pips + '</span>' +
+      '<span style="white-space:nowrap">発言力 <span class="val" data-metric="' + id + ':energy">' + p.resources.energy + '</span></span>' +
+      (id === 'A' ? '' : '<span style="white-space:nowrap">手札 ' + p.zones.hand.length + '枚</span>');
+    prow.appendChild(stats);
+    el.appendChild(prow);
+
+    var lineEl = document.createElement('div');
+    lineEl.className = 'line';
+    lineEl.textContent = line ? '「' + line + '」' : '信条：' + per.creed;
+    el.appendChild(lineEl);
+
+    var fieldsEl = document.createElement('div');
+    fieldsEl.className = 'fields';
+    fieldsEl.innerHTML = chips;
+    el.appendChild(fieldsEl);
+
     if (id === 'A') {
-      var hand = document.getElementById('my-hand');
+      var hand = document.createElement('div');
+      hand.id = 'my-hand';
       p.zones.hand.forEach(function (c) {
         var def = game.cardDefs[c.defId];
         var costN = def.cost ? def.cost.amount : 0;
+        var playable = game.canPlay(p, c).ok;
         var card = document.createElement('div');
-        card.className = 'card t' + def.type + (costN > p.resources.energy ? ' unplayable' : '') + (selectedUid === c.uid ? ' selected' : '');
+        card.className = 'card t' + def.type + (!playable ? ' unplayable' : '') + (selectedUid === c.uid ? ' selected' : '');
         card.innerHTML = '<span class="cost">' + costN + '</span>' +
           '<span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span>' +
-          '<span class="nm">' + def.name + '</span><small>' + (TEXT[def.id] || '') + '</small>';
+          '<span class="nm">' + escapeHtml(def.name) + '</span><small>' + escapeHtml(TEXT[def.id] || '') + '</small>';
         card.addEventListener('click', function () { selectCard(c); });
         hand.appendChild(card);
       });
+      el.appendChild(hand);
     }
+
+    Motion.applyMetricClasses(el);
   }
 
-  function logLines() {
-    return game.state.log.map(function (e) {
-      if (e.type === 'play') {
-        var def = game.cardDefs[e.card];
-        if (def && def.type === 'D') return { ev: true, head: '⚡ 障害イベント 《' + def.name + '》 発生！', text: '⚡ 障害イベント 《' + def.name + '》' };
-        return { ev: false, head: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》 を発動！', text: NAMES[e.player] + ' が 《' + (def ? def.name : e.card) + '》' };
-      }
-      if (e.type === 'end') return { ev: false, head: '対戦終了', text: '対戦終了' };
-      return null;
-    }).filter(Boolean);
+  function renderStage() {
+    var stage = document.getElementById('stage');
+    var last = uiLog[uiLog.length - 1];
+    var prev = uiLog.length > 1 ? uiLog[uiLog.length - 2] : null;
+    if (game.state.over) {
+      var endText = game.state.winner === 'all-lose'
+        ? '💥 共通敗北（信用の崩壊か、障害の放置です）'
+        : '🏆 勝者: ' + NAMES[game.state.winner];
+      stage.classList.remove('is-ev');
+      stage.innerHTML = '<div class="head">' + escapeHtml(endText) + '</div><div class="latest">' + escapeHtml(last ? last.text : '') + '</div>';
+    } else if (last) {
+      var headCls = last.ev ? ' ev' : (last.kind === 'negate' ? ' neg' : '');
+      stage.classList.toggle('is-ev', !!last.ev);
+      stage.innerHTML = '<div class="head' + headCls + '">' + escapeHtml(last.head) + '</div>' +
+        '<div class="latest">' + escapeHtml(prev ? prev.text : '') + '</div>';
+    } else {
+      stage.classList.remove('is-ev');
+      stage.innerHTML = '<div class="head">障害発生。対応を開始してください。</div><div class="latest"></div>';
+    }
   }
 
   function render() {
-    var s = game.state.shared.resources;
-    var creditPct = Math.max(0, Math.min(100, s.credit * 10));
-    var sevPct = Math.max(0, Math.min(100, s.severity / 30 * 100));
-    document.getElementById('shared').innerHTML =
-      '<div class="gauges">' +
-      '<span class="gauge">信用 ' + s.credit + '<span class="bar"><div style="width:' + creditPct + '%;background:' + (s.credit <= 3 ? '#ff6e6e' : '#6fd598') + '"></div></span></span>' +
-      '<span class="gauge">障害度 ' + s.severity + '<span class="bar"><div style="width:' + sevPct + '%;background:' + (s.severity >= 9 ? '#ff6e6e' : '#ff9d5c') + '"></div></span></span>' +
-      '<span>ラウンド ' + Math.min(game.state.turn, 12) + ' / 12</span>' +
-      (s.provisional ? '<span class="prov">暫定稼働中</span>' : '') +
-      '<span style="opacity:.75">スコア＝貢献＋影響力−責任×2／信用0で全員敗北</span></div>';
-    playerPanel('B'); playerPanel('C'); playerPanel('A');
-    var banner = document.getElementById('banner');
-    if (game.state.over) {
-      banner.textContent = game.state.winner === 'all-lose' ? '💥 共通敗北（信用の崩壊か、障害の放置です）' :
-        '🏆 勝者: ' + NAMES[game.state.winner];
-    } else banner.textContent = '';
+    var currMetrics = captureMetrics();
+    if (lastMetrics) {
+      Motion.recordMetricDeltas(lastMetrics, currMetrics);
+    }
+    lastMetrics = currMetrics;
+
+    renderShared();
+    renderPanel('B');
+    renderPanel('C');
+    renderPanel('A');
+    renderStage();
+
     document.getElementById('status').textContent = game.state.over ? '' :
       (game.currentPlayer().id === 'A' ? 'あなたの番です' : NAMES[game.currentPlayer().id] + 'の番です');
     document.getElementById('end-turn').disabled = busy || game.state.over || game.currentPlayer().id !== 'A';
-    var lines = logLines();
-    var last = lines[lines.length - 1];
-    var stage = document.getElementById('stage');
-    if (game.state.over) {
-      stage.innerHTML = '<div class="head">' + banner.textContent + '</div><div class="latest">' + (last ? last.text : '') + '</div>';
-    } else if (last) {
-      stage.innerHTML = '<div class="head' + (last.ev ? ' ev' : '') + '">' + last.head + '</div><div class="latest">' + (lines.length > 1 ? lines[lines.length - 2].text : '') + '</div>';
-    }
-    document.getElementById('log').textContent = lines.map(function (l) { return l.text; }).slice(-12).join('\n');
+    document.getElementById('show-result').hidden = !game.state.over;
+    document.getElementById('log').textContent = uiLog.map(function (l) { return l.text; }).slice(-40).join('\n');
+
     if (selectedUid) {
       var still = game.playerById('A').zones.hand.some(function (c) { return c.uid === selectedUid; });
-      if (!still) closeDetail();
+      if (!still) { selectedUid = null; closeDetail(); }
     }
+
+    if (game.state.over && !resultShown) {
+      resultShown = true;
+      openResultModal();
+    }
+  }
+
+  function openResultModal() {
+    var modal = document.getElementById('result-modal');
+    if (!modal || !game.state.over) return;
+    var data = buildResultData();
+    document.getElementById('result-title').textContent = data.title;
+    var body = document.getElementById('result-body');
+    body.innerHTML = '';
+
+    var cat = document.createElement('div');
+    cat.className = 'res-cat' + (data.isAllLose ? ' lose' : '');
+    cat.textContent = data.category;
+    body.appendChild(cat);
+
+    var reason = document.createElement('p');
+    reason.className = 'res-reason';
+    reason.textContent = data.reason;
+    body.appendChild(reason);
+
+    if (data.tieNote) {
+      var tie = document.createElement('p');
+      tie.className = 'res-tie';
+      tie.textContent = data.tieNote;
+      body.appendChild(tie);
+    }
+
+    var shared = document.createElement('div');
+    shared.className = 'res-shared';
+    shared.textContent = '信用 ' + data.credit + ' ／ 障害度 ' + data.severity +
+      ' ／ 終了ラウンド ' + data.endRound + '/12' + (data.provisional ? ' ／ 暫定稼働あり' : '');
+    body.appendChild(shared);
+
+    var rows = document.createElement('div');
+    rows.className = 'res-rows';
+    data.rows.forEach(function (r) {
+      var row = document.createElement('div');
+      row.className = 'res-row ' + r.id + (!data.isAllLose && r.id === data.winner ? ' winner' : '');
+
+      var rank = document.createElement('div');
+      rank.className = 'res-rank';
+      rank.textContent = r.rank + '位';
+      row.appendChild(rank);
+
+      row.appendChild(PortraitManager.buildAvatar(r.id, 'sm', false));
+
+      var meta = document.createElement('div');
+      meta.className = 'res-meta';
+      var nm = document.createElement('div');
+      nm.className = 'res-name';
+      nm.textContent = r.name;
+      var calc = document.createElement('div');
+      calc.className = 'res-calc';
+      calc.textContent = '貢献 ' + r.contrib + ' + 影響力 ' + r.inf + ' − 責任 ' + r.resp + '×2 = ' + r.score;
+      meta.appendChild(nm);
+      meta.appendChild(calc);
+      row.appendChild(meta);
+
+      var sc = document.createElement('div');
+      sc.className = 'res-score';
+      sc.textContent = String(r.score);
+      row.appendChild(sc);
+
+      rows.appendChild(row);
+    });
+    body.appendChild(rows);
+
+    if (!modal.open && typeof modal.showModal === 'function') {
+      modal.showModal();
+    }
+  }
+
+  function openLogModal() {
+    var modal = document.getElementById('log-modal');
+    if (!modal) return;
+    var logEl = document.getElementById('log');
+    logEl.textContent = uiLog.length
+      ? uiLog.map(function (l) { return l.text; }).slice(-40).join('\n')
+      : 'まだログはありません。';
+    if (!modal.open && typeof modal.showModal === 'function') {
+      modal.showModal();
+    }
+  }
+
+  function unplayableReason(p, instance) {
+    var def = game.cardDefs[instance.defId];
+    if (def.cost && p.resources.energy < def.cost.amount) {
+      return '発言力不足（必要 ' + def.cost.amount + '／現在 ' + p.resources.energy + '）';
+    }
+    if (def.id === 'B3') return '今ターン障害度を減らしていないため発動不可';
+    if (def.id === 'A4') return 'ベンダー連絡不通のため発動不可';
+    return '発動条件を満たしていません';
   }
 
   function selectCard(instance) {
     if (busy || game.state.over || game.currentPlayer().id !== 'A') return;
     selectedUid = instance.uid;
+    var p = game.playerById('A');
     var def = game.cardDefs[instance.defId];
+    var check = game.canPlay(p, instance);
+    var reasonHtml = check.ok ? '' : '<div class="dreason">' + escapeHtml(unplayableReason(p, instance)) + '</div>';
     var d = document.getElementById('detail');
-    d.innerHTML = '<span class="dname">《' + def.name + '》</span> ' +
+    d.innerHTML = '<span class="dname">《' + escapeHtml(def.name) + '》</span> ' +
       '<span style="font-size:11px;opacity:.7">' + (def.id === 'B10' ? 'UR・' : '') + TYPE_LABEL[def.type] + '／コスト ' + (def.cost ? def.cost.amount : 0) + '</span>' +
-      '<div class="deffect">' + (TEXT[def.id] || '') + '</div>' +
-      '<div class="dflavor">「' + (FLAVOR[def.id] || '') + '」</div>' +
-      '<div class="drow"><button class="play" id="d-play">発動</button><button class="close" id="d-close">閉じる</button></div>';
+      '<div class="deffect">' + escapeHtml(TEXT[def.id] || '') + '</div>' +
+      '<div class="dflavor">「' + escapeHtml(FLAVOR[def.id] || '') + '」</div>' +
+      reasonHtml +
+      '<div class="drow"><button type="button" class="play" id="d-play"' + (check.ok ? '' : ' disabled') + '>発動</button>' +
+      '<button type="button" class="close" id="d-close">閉じる</button></div>';
     d.className = 'open';
     document.getElementById('d-play').addEventListener('click', function () {
+      var prevLogLen = game.state.log.length;
+      var prevOver = game.state.over;
       var r = game.playCard('A', instance.uid);
-      if (r.ok) { closeDetail(); selectedUid = null; render(); }
+      if (r.ok) {
+        appendLogEntries(game.state.log.slice(prevLogLen));
+        Motion.pulseStage(false);
+        Sound.play(def.id === 'B10' ? 'playUR' : 'play');
+        if (!prevOver && game.state.over) playEndSound();
+        closeDetail();
+        selectedUid = null;
+        render();
+      }
     });
-    document.getElementById('d-close').addEventListener('click', function () { selectedUid = null; closeDetail(); render(); });
+    document.getElementById('d-close').addEventListener('click', function () {
+      selectedUid = null;
+      closeDetail();
+      render();
+    });
     render();
   }
 
@@ -309,42 +1836,126 @@
     d.innerHTML = '';
   }
 
-  function cpuTurn(id, done) {
+  function cpuTurn(id, gen, done) {
     var count = 0;
     function step() {
-      if (game.state.over || count++ >= 12) { done(); return; }
+      if (gen !== gameGen || game.state.over || count++ >= 12) { done(); return; }
       var choice = CardBattleCpu.choosePlay(game, id, MegabankRules.cpuProfiles[id]);
       if (!choice) { done(); return; }
-      game.playCard(id, choice.uid);
+      var prevLogLen = game.state.log.length;
+      var prevOver = game.state.over;
+      var r = game.playCard(id, choice.uid);
+      if (r.ok) {
+        appendLogEntries(game.state.log.slice(prevLogLen));
+        Motion.pulseStage(false);
+        Sound.play(choice.defId === 'B10' ? 'playUR' : 'play');
+        if (!prevOver && game.state.over) playEndSound();
+      }
       render();
       setTimeout(step, 450);
     }
     step();
   }
 
+  function doAdvancePhase() {
+    var snap = captureSnapshot();
+    game.advancePhase();
+    processStepAfterAdvance(snap, false);
+  }
+
   function endTurn() {
     if (busy || game.state.over) return;
+    var gen = gameGen;
     busy = true;
     selectedUid = null;
     closeDetail();
-    game.advancePhase();
+    doAdvancePhase();
     render();
-    if (game.state.over) { busy = false; render(); return; }
-    cpuTurn('B', function () {
+    if (gen !== gameGen || game.state.over) { busy = false; render(); return; }
+    cpuTurn('B', gen, function () {
+      if (gen !== gameGen) return;
       if (game.state.over) { busy = false; render(); return; }
-      game.advancePhase();
+      doAdvancePhase();
       render();
-      cpuTurn('C', function () {
+      if (game.state.over) { busy = false; render(); return; }
+      cpuTurn('C', gen, function () {
+        if (gen !== gameGen) return;
         if (game.state.over) { busy = false; render(); return; }
-        game.advancePhase();
+        doAdvancePhase();
         busy = false;
         render();
       });
     });
   }
 
+  function newGame() {
+    gameGen += 1;
+    var resModal = document.getElementById('result-modal');
+    if (resModal && resModal.open) resModal.close();
+    var logModal = document.getElementById('log-modal');
+    if (logModal && logModal.open) logModal.close();
+
+    game = CardBattleEngine.createGame({
+      rules: MegabankRules.buildRules(MegabankCards.buildDeckIds(), MegabankCards.buildEventIds()),
+      cardDefs: MegabankCards.buildCards(),
+      players: [{ id: 'A', name: NAMES.A }, { id: 'B', name: NAMES.B }, { id: 'C', name: NAMES.C }],
+      seed: Math.floor(Math.random() * 1000000) + 1,
+    });
+    busy = false;
+    selectedUid = null;
+    uiLog = [];
+    lastMetrics = null;
+    resultShown = false;
+    Motion.clearMetrics();
+    closeDetail();
+
+    var initSnap = captureSnapshot();
+    game.start();
+    processStepAfterAdvance(initSnap, true);
+    render();
+  }
+
+  function setupDialogs() {
+    var resultModal = document.getElementById('result-modal');
+    if (resultModal) {
+      resultModal.addEventListener('close', function () {
+        var rv = resultModal.returnValue;
+        resultModal.returnValue = '';
+        if (rv === 'replay') newGame();
+      });
+    }
+    var logModal = document.getElementById('log-modal');
+    if (logModal) {
+      logModal.addEventListener('close', function () {
+        logModal.returnValue = '';
+      });
+    }
+    // Fallback for browsers without <dialog closedby="any"> (e.g. Safari)
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      var outside = function (e, dialog) {
+        var r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      document.querySelectorAll('dialog[closedby="any"]').forEach(function (dialog) {
+        var pressedOutside = false;
+        dialog.addEventListener('pointerdown', function (e) { pressedOutside = outside(e, dialog); });
+        dialog.addEventListener('pointerup', function (e) {
+          if (pressedOutside && outside(e, dialog)) dialog.close();
+          pressedOutside = false;
+        });
+      });
+    }
+  }
+
+  // ==================== 7. 初期化 ====================
+  Sound.init();
+  Motion.init();
+  setupDialogs();
+
   document.getElementById('end-turn').addEventListener('click', endTurn);
   document.getElementById('restart').addEventListener('click', newGame);
+  document.getElementById('log-btn').addEventListener('click', openLogModal);
+  document.getElementById('show-result').addEventListener('click', openResultModal);
   newGame();
 })();
 </script>
