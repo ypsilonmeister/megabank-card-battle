@@ -450,6 +450,78 @@
   .card.selected { outline: 2px solid #ffd75e; outline-offset: 1px; }
   .controls { border-top: 1px solid rgba(201,162,75,.25); padding-top: 4px; }
 
+
+  /* ===== Card anatomy (jinken-style) ===== */
+  .card {
+    width: 150px; min-height: 172px; padding: 7px 8px;
+    display: flex; flex-direction: column; text-align: left;
+    border-top: 1px solid #b8ab84;
+  }
+  .card-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 3px; }
+  .card .badge { font-size: 10px; padding: 1px 6px; border-radius: 4px; }
+  .card.tA .badge { background: #2a5444; }
+  .card.tB .badge { background: #38465c; }
+  .card.tC .badge { background: #9e2a2b; }
+  .card .badge.ur { background: #c9a24b; color: #1c1406; }
+  .card .cost {
+    position: static; width: 24px; height: 24px; flex: 0 0 auto;
+    background: #1d232b; border: 1px solid #c9a24b; color: #ebd07f;
+    font-size: 12px; font-weight: 800;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .card-title { font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 900; font-size: 12.5px; line-height: 1.3; color: #1b1712; }
+  .card-art {
+    height: 52px; border-radius: 6px; margin: 3px 0;
+    display: flex; align-items: center; justify-content: center;
+    border: 1px solid rgba(0,0,0,.3); overflow: hidden;
+  }
+  .card-art span {
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 900;
+    font-size: 23px; letter-spacing: .28em; text-indent: .28em;
+    color: rgba(255,255,255,.93); text-shadow: 0 1px 4px rgba(0,0,0,.55);
+  }
+  .tA .card-art, .card-art.tA { background: linear-gradient(135deg, #2a5444, #12291f); }
+  .tB .card-art, .card-art.tB { background: linear-gradient(135deg, #38465c, #171f2c); }
+  .tC .card-art, .card-art.tC { background: linear-gradient(135deg, #9e2a2b, #4d1214); }
+  .card-text { font-size: 10.5px; font-weight: 400; line-height: 1.35; color: #3a3329; margin: 2px 0 0; }
+  .card-flavor {
+    font-size: 9px; font-style: italic; line-height: 1.3; color: #6b604e;
+    border-top: 1px solid rgba(181,152,91,.35); margin: auto 0 0; padding-top: 3px;
+  }
+  .card.ur { background: linear-gradient(165deg, #2e230e, #171106); border-color: #c9a24b; }
+  .card.ur .card-title { color: #f4d782; }
+  .card.ur .card-text { color: #e8dfc2; }
+  .card.ur .card-flavor { color: #d7be7a; border-top-color: rgba(201,162,75,.4); }
+  .card.ur .card-art { background: linear-gradient(135deg, #8a6d2f, #54420f); animation: urGlow 3.2s ease-in-out infinite; }
+  @keyframes urGlow { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.35); } }
+  .card-art.detail-art { height: 62px; margin: 0 0 6px; }
+  .card-art.detail-art span { font-size: 29px; }
+  /* Field mini cards */
+  .fcard {
+    display: inline-flex; flex-direction: column; width: 68px; flex: 0 0 auto;
+    border-radius: 7px; overflow: hidden; border: 1px solid rgba(201,162,75,.45);
+    background: rgba(255,255,255,.06); vertical-align: top;
+  }
+  .fcard-art {
+    height: 24px; display: flex; align-items: center; justify-content: center;
+    font-family: "Hiragino Mincho ProN", "Yu Mincho", serif; font-weight: 900;
+    font-size: 12px; letter-spacing: .22em; text-indent: .22em; color: rgba(255,255,255,.93);
+  }
+  .tA .fcard-art { background: linear-gradient(135deg, #2a5444, #12291f); }
+  .tB .fcard-art { background: linear-gradient(135deg, #38465c, #171f2c); }
+  .tC .fcard-art { background: linear-gradient(135deg, #9e2a2b, #4d1214); }
+  .fcard-name { font-size: 9px; line-height: 1.25; padding: 2px 3px; color: #e8e2d2; }
+  @media (max-height: 860px) {
+    .card { width: 132px; min-height: 146px; }
+    .card-art { height: 38px; } .card-art span { font-size: 19px; }
+  }
+  @media (max-height: 780px) {
+    .card { width: 118px; min-height: 122px; padding: 5px 6px; }
+    .card-art { height: 27px; margin: 2px 0; } .card-art span { font-size: 15px; }
+    .card-text { font-size: 9.5px; } .card-flavor { font-size: 8px; }
+    .fcard { width: 58px; } .fcard-art { height: 19px; font-size: 10px; }
+  }
+
   /* Hand & cards */
   #my-hand {
     flex: 0 1 auto;
@@ -841,6 +913,11 @@
     B10: 'UR 全ての場札を破壊', B11: '場札 発言力の上限+1',
     C1: '信用+2・次の発言力-2', C2: '信用+1・責任+1（照会も防ぐ）', C3: '信用+1',
     C4: '場札 対外対応を積む', C5: '首位の影響力-2', C6: '信用+2（3手番後に未収束なら信用-3）'
+  };
+  var GLYPH = {
+    A1: '究明', A2: '切戻', A3: '暫定', A4: '増援', A5: '手業', A6: '迂回', A7: '再起動', A8: '恒久',
+    B1: '面子', B2: '根回', B3: '責任', B4: '所管外', B5: '決裁', B6: '公平', B7: '忖度', B8: '議事録', B9: '最適', B10: '交代', B11: '名簿',
+    C1: '会見', C2: '報告', C3: '告知', C4: '推敲', C5: '通常', C6: '公表',
   };
   var FLAVOR = {
     A1: '原因が分かるまで、誰も帰れない。', A2: '昨日の状態に戻す。それが一番速い。', A3: '完全でなくていい。まず、動かす。',
@@ -1742,7 +1819,8 @@
     var el = document.getElementById('panel-' + id);
     var per = PERSONA[id];
     var fieldChips = p.zones.field.map(function (c) {
-      return '<span class="fchip">《' + escapeHtml(game.cardDefs[c.defId].name) + '》</span>';
+      var fd = game.cardDefs[c.defId];
+      return '<span class="fcard t' + fd.type + '"><span class="fcard-art">' + escapeHtml(GLYPH[fd.id] || '札') + '</span><span class="fcard-name">《' + escapeHtml(fd.name) + '》</span></span>';
     }).join('');
     var pBadges = buildPlayerBadges(p).map(function (b) {
       return '<span class="sbadge ' + b.cls + '">' + escapeHtml(b.text) + '</span>';
@@ -1799,10 +1877,13 @@
         var costN = def.cost ? def.cost.amount : 0;
         var playable = game.canPlay(p, c).ok;
         var card = document.createElement('div');
-        card.className = 'card t' + def.type + (!playable ? ' unplayable' : '') + (selectedUid === c.uid ? ' selected' : '');
-        card.innerHTML = '<span class="cost">' + costN + '</span>' +
-          '<span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span>' +
-          '<span class="nm">' + escapeHtml(def.name) + '</span><small>' + escapeHtml(TEXT[def.id] || '') + '</small>';
+        card.className = 'card t' + def.type + (def.id === 'B10' ? ' ur' : '') + (!playable ? ' unplayable' : '') + (selectedUid === c.uid ? ' selected' : '');
+        card.innerHTML = '<div class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span>' +
+          '<span class="cost">' + costN + '</span></div>' +
+          '<div class="card-title">《' + escapeHtml(def.name) + '》</div>' +
+          '<div class="card-art"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
+          '<p class="card-text">' + escapeHtml(TEXT[def.id] || '') + '</p>' +
+          '<p class="card-flavor">' + escapeHtml(FLAVOR[def.id] || '') + '</p>';
         card.addEventListener('click', function () { selectCard(c); });
         hand.appendChild(card);
       });
@@ -1982,7 +2063,8 @@
     var check = game.canPlay(p, instance);
     var reasonHtml = check.ok ? '' : '<div class="dreason">' + escapeHtml(unplayableReason(p, instance)) + '</div>';
     var d = document.getElementById('detail');
-    d.innerHTML = '<span class="dname">《' + escapeHtml(def.name) + '》</span> ' +
+    d.innerHTML = '<div class="card-art detail-art t' + def.type + '"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
+      '<span class="dname">《' + escapeHtml(def.name) + '》</span> ' +
       '<span style="font-size:11px;opacity:.7">' + (def.id === 'B10' ? 'UR・' : '') + TYPE_LABEL[def.type] + '／コスト ' + (def.cost ? def.cost.amount : 0) + '</span>' +
       '<div class="deffect">' + escapeHtml(TEXT[def.id] || '') + '</div>' +
       '<div class="dflavor">「' + escapeHtml(FLAVOR[def.id] || '') + '」</div>' +
