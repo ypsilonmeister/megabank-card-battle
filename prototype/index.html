@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>メガバンク障害対応カードバトル（試作・3派閥）</title>
+<style>
+  body { font-family: sans-serif; background:#101418; color:#e8e8e8; margin:0; padding:12px; }
+  h1 { font-size:18px; margin:4px 0; }
+  .sub { color:#9fb4c0; font-size:12px; margin-bottom:10px; }
+  .bar { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+  .stat { background:#1b232b; border:1px solid #33404c; border-radius:8px; padding:8px 12px; min-width:110px; }
+  .stat b { font-size:20px; display:block; }
+  .stat span { font-size:11px; color:#9fb4c0; }
+  .cols { display:flex; gap:10px; flex-wrap:wrap; }
+  .side { flex:1; min-width:290px; background:#161d24; border:1px solid #33404c; border-radius:8px; padding:10px; }
+  .side h2 { font-size:14px; margin:0 0 6px; }
+  .hand { display:flex; gap:8px; flex-wrap:wrap; margin-top:8px; }
+  .card { width:138px; background:#232f3a; border:1px solid #4a5f73; border-radius:8px; padding:8px; font-size:12px; }
+  .card h3 { font-size:13px; margin:0 0 4px; }
+  .card .cost { color:#ffd479; }
+  .card button { margin-top:6px; width:100%; padding:5px; background:#2e6da4; color:#fff; border:0; border-radius:5px; cursor:pointer; }
+  .card button:disabled { background:#444; cursor:default; }
+  .field { font-size:12px; color:#b8d0a0; min-height:16px; }
+  #log { background:#0b0f13; border:1px solid #33404c; border-radius:8px; padding:10px; height:180px; overflow-y:auto; font-size:12px; white-space:pre-wrap; margin-top:10px; }
+  #endturn { padding:10px 22px; font-size:15px; background:#a43e2e; color:#fff; border:0; border-radius:8px; cursor:pointer; margin-top:10px; }
+  #result { font-size:16px; background:#243447; border:1px solid #ffd479; border-radius:8px; padding:12px; margin-top:10px; display:none; white-space:pre-wrap; }
+  .mode { color:#ffd479; font-size:12px; }
+</style>
+</head>
+<body>
+<h1>メガバンク障害対応カードバトル（試作・3派閥版）</h1>
+<div class="sub">システムは統合された。派閥は統合されていない。／ 復旧すれば勝てる。ただし、責任を押し付けられると自分が終わる。／ 3派閥: あなた（旧行A）・CPU（旧行B）・CPU（旧行C＝日和見）</div>
+
+<div class="bar">
+  <div class="stat"><span>信用（0で全員敗北）</span><b id="credit">10</b></div>
+  <div class="stat"><span>障害度（0で収束）</span><b id="severity">20</b></div>
+  <div class="stat"><span>ターン</span><b id="turn">1 / 12</b></div>
+  <div class="stat"><span>暫定稼働</span><b id="provisional">なし</b></div>
+  <div class="stat"><span>CPU-Bの態度</span><b class="mode" id="cpumode">強欲</b></div>
+</div>
+
+<div class="cols">
+  <div class="side">
+    <h2>あなた（旧行A派）</h2>
+    <div>発言力 <b id="p-energy">0</b> ／ 影響力 <b id="p-inf">5</b> ／ 責任 <b id="p-resp">0</b> ／ 貢献 <b id="p-contrib">0</b> ／ スコア <b id="p-score">5</b></div>
+    <div class="field" id="p-field">場札: なし</div>
+    <div class="hand" id="p-hand"></div>
+  </div>
+  <div class="side">
+    <h2>CPU（旧行B派）</h2>
+    <div>発言力 <b id="c-energy">0</b> ／ 影響力 <b id="c-inf">5</b> ／ 責任 <b id="c-resp">0</b> ／ 貢献 <b id="c-contrib">0</b> ／ スコア <b id="c-score">5</b></div>
+    <div class="field" id="c-field">場札: なし</div>
+    <div style="font-size:12px;color:#9fb4c0">手札 <span id="c-handcount">5</span> 枚（非公開）</div>
+  </div>
+  <div class="side">
+    <h2>CPU（旧行C派・日和見）</h2>
+    <div>発言力 <b id="d-energy">0</b> ／ 影響力 <b id="d-inf">5</b> ／ 責任 <b id="d-resp">0</b> ／ 貢献 <b id="d-contrib">0</b> ／ スコア <b id="d-score">5</b></div>
+    <div class="field" id="d-field">場札: なし</div>
+    <div style="font-size:12px;color:#9fb4c0">手札 <span id="d-handcount">5</span> 枚（非公開）</div>
+  </div>
+</div>
+
+<button id="endturn">ターン終了（CPUフェイズへ）</button>
+<div id="result"></div>
+<div id="log"></div>
+
+<script>
+"use strict";
+const CARDS = {
+  A1:{name:"原因究明", type:"A", cost:2, text:"次の障害イベントを無効化"},
+  A2:{name:"切り戻し", type:"A", cost:3, reduce:3, text:"障害-3。次のターン障害+1（再発）"},
+  A3:{name:"暫定対応", type:"A", cost:2, contrib:1, text:"暫定稼働を立てる（許容障害度8まで）。貢献+1"},
+  A4:{name:"ベンダーエスカレーション", type:"A", cost:4, reduce:4, selfResp:1, text:"障害-4。自分の責任+1"},
+  A5:{name:"手作業で回す", type:"A", cost:2, reduce:1, nextEnergy:-1, text:"障害-1。次のターンの発言力-1"},
+  A6:{name:"旧行システムの迂回", type:"A", cost:3, reduce:3, contrib:2, text:"障害-3、貢献+2。狙った相手の責任+1"},
+  A7:{name:"全面再起動", type:"A", cost:5, reduce:5, credit:-2, text:"障害-5。信用-2（連動で自分の責任+2）"},
+  A8:{name:"恒久対応", type:"A", cost:4, reduce:2, contrib:3, field:"a8", text:"障害-2、貢献+3。場札: 障害+1を1回無効化"},
+  B1:{name:"旧行の面子", type:"B", cost:2, field:"b1", text:"場札。毎ターン自分の影響力+1"},
+  B2:{name:"本部への根回し", type:"B", cost:1, energyNow:2, text:"そのターンの発言力+2"},
+  B3:{name:"責任の所在", type:"B", cost:3, oppResp:2, needReduce:true, text:"首位の相手の責任+2。そのターン障害を下げた時のみ使用可"},
+  B4:{name:"当部門の所管外", type:"B", cost:2, selfRespMinus:2, credit:-1, text:"自分の責任-2。信用-1（連動で自分の責任+1）"},
+  B5:{name:"決裁待ち", type:"B", cost:2, text:"首位の相手の次の復旧カードの効果を半減させる"},
+  B6:{name:"旧行間の公平性", type:"B", cost:2, text:"全員の場札を1枚ずつ破壊"},
+  B7:{name:"経営層への忖度", type:"B", cost:1, credit:1, text:"信用+1。このターンの自分の復旧効果-1"},
+  B8:{name:"議事録の修正", type:"B", cost:1, selfRespMinus:2, text:"自分の責任-2"},
+  B9:{name:"全行最適", type:"B", cost:4, text:"首位の相手の派閥場札を全破壊。影響力-2"},
+  B10:{name:"頭取交代", type:"B", cost:6, text:"UR。全員の場札を全破壊、全員の影響力を5へ戻す"},
+  B11:{name:"根回し名簿", type:"B", cost:2, field:"b11", text:"場札。場にある間、発言力の上限+1"},
+  C1:{name:"記者会見", type:"C", cost:3, credit:2, nextEnergy:-2, text:"信用+2。次のターンの発言力-2"},
+  C2:{name:"金融庁報告", type:"C", cost:2, credit:1, selfResp:1, text:"信用+1、自分の責任+1。金融庁イベントを無効化できる"},
+  C3:{name:"顧客向け告知", type:"C", cost:1, credit:1, text:"信用+1"},
+  C4:{name:"お詫び文の推敲", type:"C", cost:1, field:"c4", text:"場札。次に減る信用を1点防ぐ（使い切り）"},
+  C5:{name:"他行は通常営業", type:"C", cost:2, text:"首位の相手の影響力-2"},
+  C6:{name:"復旧見込みの公表", type:"C", cost:3, credit:2, text:"信用+2。3ターン以内に収束しないと信用-3"},
+};
+const EVENTS = [
+  {id:"D1", name:"二次障害", text:"障害度+2"},
+  {id:"D2", name:"原因不明", text:"このターン復旧効果-1"},
+  {id:"D3", name:"SNS拡散", text:"信用-2", credit:-2},
+  {id:"D4", name:"問い合わせ殺到", text:"全員次の発言力-1、信用-1", credit:-1, allNextEnergy:-1},
+  {id:"D5", name:"ベンダー連絡不通", text:"このターンA4使用不可", banA4:true},
+  {id:"D6", name:"旧行システムだけ落ちていない", text:"責任が最も高い派閥が「落ちた側」"},
+  {id:"D7", name:"記者が嗅ぎつける", text:"次のターンまでに誰も対外札を使わないと信用-2"},
+  {id:"D8", name:"金融庁からの照会", text:"全員責任+1（C2で無効化可）"},
+  {id:"D9", name:"要員の疲弊", text:"全員手札を1枚捨てる"},
+  {id:"D10", name:"データ不整合の発覚", text:"障害度+1"},
+  {id:"D11", name:"業務改善命令", text:"信用-2、全員次の発言力-1（C2で無効化可）", credit:-2, allNextEnergy:-1},
+];
+const NAMES = { p:"あなた", c:"CPU-B", d:"CPU-C" };
+function buildDeck(){
+  const list = ["A2","A2","A3","A5","A1","A4","A6","A7","A8",
+                "B2","B2","B3","B3","B8","B1","B10","B11","B4",
+                "C1","C2","C3","C4","C5","C6"];
+  shuffle(list); return list;
+}
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
+function newSide(key){ return { key, deck:buildDeck(), hand:[], discard:[], resp:0, inf:5, contrib:0,
+  energy:0, nextEnergyAdj:0, fields:[], reducedThisTurn:false, halveNextRecovery:false,
+  usedOutward:false, c6Deadline:0, c6Pending:false, rebound:false, recoveryMinusSelf:false }; }
+let S;
+function sides(){ return [S.p, S.c, S.d]; }
+function reset(){
+  S = { credit:10, severity:20, turn:1, provisional:false, over:false,
+        negateNextEvent:false, recoveryPenalty:0, banA4:false, journalistThreat:false,
+        p:newSide("p"), c:newSide("c"), d:newSide("d"), log:[], lastReduced:{p:0,c:0,d:0} };
+  for(const s of sides()) draw(s,5);
+  startTurn(true);
+}
+function draw(side,n){ for(let i=0;i<n;i++){ if(side.deck.length===0){ side.deck=side.discard; side.discard=[]; shuffle(side.deck);} if(side.deck.length) side.hand.push(side.deck.pop()); } }
+function log(msg){ S.log.push(msg); const el=document.getElementById("log"); el.textContent=S.log.join("\n"); el.scrollTop=el.scrollHeight; }
+function score(s){ return s.contrib + s.inf - s.resp*2; }
+function energyCap(side){ return Math.min(2 + S.turn, 10) + (side.fields.includes("b11")?1:0); }
+function cpuMode(){ if(S.credit>=7) return "強欲"; if(S.credit>=4) return "しっぺ返し"; return "パニック"; }
+function topOpponent(side){ return sides().filter(s=>s!==side).sort((a,b)=>score(b)-score(a))[0]; }
+function cpuTarget(side){
+  const opps = sides().filter(s=>s!==side);
+  const eager = opps.sort((a,b)=> (S.lastReduced[b.key]-S.lastReduced[a.key]) || (score(b)-score(a)))[0];
+  return (S.lastReduced[eager.key] >= 3) ? eager : topOpponent(side);
+}
+
+function loseCredit(n, why){
+  for(const side of sides()){
+    const i = side.fields.indexOf("c4");
+    if(i>=0 && n>0){ side.fields.splice(i,1); n-=1; log("《お詫び文の推敲》が信用の減少を1点防いだ"); break; }
+  }
+  if(n>0){ S.credit -= n; log("信用 -" + n + "（" + why + "）→ 信用 " + S.credit); }
+}
+function addSeverity(n, why){
+  if(n>0){
+    for(const side of sides()){
+      const i = side.fields.indexOf("a8");
+      if(i>=0){ side.fields.splice(i,1); log("《恒久対応》が障害の拡大を無効化した"); return; }
+    }
+  }
+  S.severity += n; if(why) log("障害度 +" + n + "（" + why + "）→ " + S.severity);
+}
+function reduceSeverity(side, amount){
+  let eff = amount - S.recoveryPenalty - (side.recoveryMinusSelf?1:0);
+  if(side.halveNextRecovery){ eff = Math.floor(eff/2); side.halveNextRecovery=false; log("《決裁待ち》で復旧効果が半減した"); }
+  if(eff<0) eff=0;
+  const actual = Math.min(eff, S.severity);
+  S.severity -= actual;
+  if(actual>0) side.reducedThisTurn = true;
+  return actual;
+}
+function canPlay(side, id){
+  const def = CARDS[id];
+  if(S.over) return false;
+  if(side.energy < def.cost) return false;
+  if(id==="A4" && S.banA4) return false;
+  if(def.needReduce && !side.reducedThisTurn) return false;
+  return true;
+}
+function playCard(side, id, isCpu){
+  const def = CARDS[id];
+  const idx = side.hand.indexOf(id);
+  if(idx<0 || !canPlay(side,id)) return false;
+  const opp = isCpu ? cpuTarget(side) : topOpponent(side);
+  side.hand.splice(idx,1);
+  side.energy -= def.cost;
+  log(NAMES[side.key] + " 《" + def.name + "》");
+  if(def.type==="C") side.usedOutward = true;
+  if(def.field){ side.fields.push(def.field); side.discard.push(id); render(); return true; }
+  side.discard.push(id);
+  if(def.reduce){
+    const actual = reduceSeverity(side, def.reduce);
+    S.lastReduced[side.key] += actual;
+    const g = (def.contrib!=null) ? def.contrib : actual;
+    side.contrib += g;
+    log("　障害度 -" + actual + " → " + S.severity + "／貢献 +" + g);
+    if(id==="A2") side.rebound = true;
+    if(id==="A6" && def.oppResp!==0){ /* A6の責任は下で処理 */ }
+  }
+  if(id==="A1"){ S.negateNextEvent = true; log("　次の障害イベントを無効化できる"); }
+  if(id==="A3"){ S.provisional = true; side.contrib += def.contrib; log("　暫定稼働が立った"); }
+  if(id==="A6"){ opp.resp += 1; log("　" + NAMES[opp.key] + "の責任 +1"); }
+  if(def.credit && def.credit>0){ S.credit += def.credit; log("　信用 +" + def.credit + " → " + S.credit); }
+  if(def.credit && def.credit<0){ loseCredit(-def.credit, def.name); side.resp += -def.credit; log("　信用連動: 自分の責任 +" + (-def.credit)); }
+  if(def.selfResp){ side.resp += def.selfResp; log("　自分の責任 +" + def.selfResp); }
+  if(def.selfRespMinus){ const d=Math.min(def.selfRespMinus, side.resp); side.resp -= d; log("　自分の責任 -" + d); }
+  if(def.oppResp){ opp.resp += def.oppResp; log("　" + NAMES[opp.key] + "の責任 +" + def.oppResp); }
+  if(id==="C5"){ opp.inf -= 2; log("　" + NAMES[opp.key] + "の影響力 -2"); }
+  if(def.energyNow) side.energy += def.energyNow;
+  if(def.nextEnergy) side.nextEnergyAdj += def.nextEnergy;
+  if(id==="B5"){ opp.halveNextRecovery = true; log("　" + NAMES[opp.key] + "の次の復旧が半減する"); }
+  if(id==="B6"){ for(const s of sides()){ if(s.fields.length){ const f=s.fields.shift(); log("　" + NAMES[s.key] + "の場札 " + f + " が破壊された"); } } }
+  if(id==="B7"){ side.recoveryMinusSelf = true; }
+  if(id==="B9"){ opp.fields = opp.fields.filter(f=>f!=="b1"&&f!=="b11"); opp.inf -= 2; log("　" + NAMES[opp.key] + "の派閥場札を全破壊、影響力-2"); }
+  if(id==="B10"){ for(const s of sides()){ s.fields = []; s.inf = 5; } log("　頭取交代。全員の場札全破壊、影響力は5へ"); }
+  if(id==="C6"){ side.c6Pending = true; side.c6Deadline = S.turn + 3; log("　公表した。ターン" + side.c6Deadline + "までに収束しないと信用-3"); }
+  checkEnd();
+  render();
+  return true;
+}
+function disasterPhase(){
+  if(S.over) return;
+  addSeverity(2, "障害の拡大");
+  const ev = EVENTS[Math.floor(Math.random()*EVENTS.length)];
+  log("【障害イベント】《" + ev.name + "》 " + ev.text);
+  if(S.negateNextEvent){ S.negateNextEvent=false; log("　《原因究明》で無効化した"); return; }
+  if(ev.id==="D8" || ev.id==="D11"){
+    const holder = sides().find(s=>s.hand.includes("C2"));
+    if(holder){ holder.hand.splice(holder.hand.indexOf("C2"),1); holder.discard.push("C2"); log("　" + NAMES[holder.key] + "の《金融庁報告》で無効化した"); return; }
+  }
+  if(ev.id==="D1") addSeverity(2, "二次障害");
+  if(ev.id==="D2") S.recoveryPenalty = 1;
+  if(ev.credit) loseCredit(-ev.credit, ev.name);
+  if(ev.allNextEnergy){ for(const s of sides()) s.nextEnergyAdj += ev.allNextEnergy; }
+  if(ev.banA4) S.banA4 = true;
+  if(ev.id==="D6"){
+    const sorted = [...sides()].sort((a,b)=>b.resp-a.resp);
+    const fallen = sorted[0], safe = sorted[sorted.length-1];
+    if(fallen!==safe){ safe.inf += 2; fallen.resp += 1; log("　落ちた側は " + NAMES[fallen.key] + "（責任+1）、無事な側 " + NAMES[safe.key] + "の影響力+2"); }
+  }
+  if(ev.id==="D7") S.journalistThreat = true;
+  if(ev.id==="D8"){ for(const s of sides()) s.resp += 1; log("　全員の責任+1"); }
+  if(ev.id==="D9"){ for(const s of sides()){ if(s.hand.length) s.discard.push(s.hand.pop()); } log("　全員手札を1枚捨てた"); }
+  if(ev.id==="D10") addSeverity(1, "データ不整合");
+  checkEnd();
+}
+function cpuPlay(side){
+  const mode = side.key==="c" ? cpuMode() : "日和見";
+  log("― " + NAMES[side.key] + " フェイズ（態度: " + mode + "）―");
+  let guard = 30;
+  while(guard-- > 0 && !S.over){
+    const playable = side.hand.filter(id=>canPlay(side,id));
+    if(!playable.length) break;
+    const rec = playable.filter(id=>CARDS[id].reduce || id==="A3" || id==="A1");
+    const has = t => playable.find(id=>CARDS[id].type===t);
+    let pick = null;
+    if(side.key==="d"){
+      // 日和見: 信用危機なら復旧、自分が責任トップなら責任消し、
+      // 貢献最下位で障害が大きい時だけ小さい復旧、それ以外は派閥・対外で様子見
+      const maxResp = Math.max(...sides().map(s=>s.resp));
+      const minContrib = Math.min(...sides().map(s=>s.contrib));
+      if(S.credit<=3) pick = rec[0];
+      else if(side.resp>0 && side.resp>=maxResp) pick = playable.find(id=>id==="B8"||id==="B4");
+      else if(S.severity>=10 && side.contrib<=minContrib) pick = rec.sort((a,b)=>(CARDS[a].reduce||0)-(CARDS[b].reduce||0))[0];
+      if(!pick) pick = playable.find(id=>id==="B3") || has("B") || has("C");
+    } else if(mode==="パニック"){
+      pick = rec.sort((a,b)=>(CARDS[a].reduce||0)-(CARDS[b].reduce||0)).find(id=>!CARDS[id].selfResp) || rec[0] || has("C");
+    } else if(mode==="しっぺ返し"){
+      if(S.p.reducedThisTurn || S.d.reducedThisTurn) pick = rec[0];
+      if(!pick && S.credit<=5) pick = has("C");
+      if(!pick) pick = playable.find(id=>id==="B3") || has("B");
+    } else {
+      pick = playable.find(id=>id==="B3") || playable.find(id=>id==="B1"||id==="B11") || playable.find(id=>id==="C5")
+             || (S.severity>=11 ? rec[0] : null) || has("B") || has("C");
+    }
+    if(!pick) break;
+    if(!playCard(side, pick, true)) break;
+  }
+  log("― " + NAMES[side.key] + " フェイズ終了 ―");
+}
+function startTurn(first){
+  if(S.over) return;
+  S.recoveryPenalty = 0; S.banA4 = false; S.lastReduced = {p:0,c:0,d:0};
+  for(const s of sides()){
+    s.reducedThisTurn = false; s.usedOutward = false; s.recoveryMinusSelf = false;
+    if(s.fields.includes("b1")) s.inf += 1;
+    s.energy = Math.max(0, energyCap(s) + s.nextEnergyAdj);
+    s.nextEnergyAdj = 0;
+    if(s.rebound){ addSeverity(1, "切り戻しの再発"); s.rebound=false; }
+  }
+  if(!first) disasterPhase();
+  if(S.over) return;
+  log("=== ターン " + S.turn + "（あなたの発言力 " + S.p.energy + "）===");
+  render();
+}
+function endTurn(){
+  if(S.over) return;
+  if(S.journalistThreat){
+    if(!sides().some(s=>s.usedOutward)) loseCredit(2, "記者が嗅ぎつけた");
+    S.journalistThreat = false;
+  }
+  for(const s of sides()){
+    if(s.c6Pending && S.turn >= s.c6Deadline && S.severity>0){ loseCredit(3, "復旧見込みの公表が外れた"); s.c6Pending=false; }
+    if(s.c6Pending && S.severity===0) s.c6Pending=false;
+  }
+  const lead = [...sides()].sort((a,b)=>S.lastReduced[b.key]-S.lastReduced[a.key])[0];
+  if(S.lastReduced[lead.key] >= 4){ lead.resp += 1; log("【主担当への責任集中】一番復旧した " + NAMES[lead.key] + " に責任 +1（陣頭に立つと責任も寄る）"); }
+  cpuPlay(S.c);
+  if(S.over) return;
+  cpuPlay(S.d);
+  if(S.over) return;
+  for(const s of sides()){ const need = 5 - s.hand.length; if(need>0) draw(s, need); }
+  S.turn += 1;
+  if(S.turn > 12){ timeUp(); return; }
+  startTurn(false);
+}
+function judge(label){
+  const ranked = [...sides()].sort((a,b)=> score(b)-score(a) || a.resp-b.resp);
+  const lines = sides().map(s=> NAMES[s.key] + " " + score(s) + "（貢献" + s.contrib + "＋影響力" + s.inf + "−責任" + s.resp + "×2）");
+  const top = ranked[0], second = ranked[1];
+  const winner = (score(top)===score(second) && top.resp===second.resp) ? "引き分け（首位タイ）" : NAMES[top.key] + "の勝ち";
+  return label + "\n" + lines.join(" ／ ") + "\n→ " + winner;
+}
+function finish(text){ S.over = true; const r=document.getElementById("result"); r.style.display="block"; r.textContent=text; log(text); render(); }
+function checkEnd(){
+  if(S.over) return;
+  if(S.credit<=0){ finish("共通敗北: 信用が尽きた。派閥争いの前に、銀行が終わった。"); return; }
+  if(S.severity<=0){ S.severity=0; finish(judge("完全復旧エンド: 障害は収束した。")); }
+}
+function timeUp(){
+  if(S.severity<=0){ finish(judge("完全復旧エンド")); return; }
+  if(S.credit<=0){ finish("共通敗北: 信用が尽きた。"); return; }
+  if(S.severity>=9){ finish("共通敗北: 時間切れの時点で障害度 " + S.severity + "。暫定でも回し切れなかった。"); return; }
+  if(S.severity>=7 && !S.provisional){ finish("共通敗北: 障害度 " + S.severity + " で暫定稼働も立っていない。"); return; }
+  finish(judge("暫定エンド: 障害度 " + S.severity + " を抱えたまま営業を回し切った（格は落ちる）。"));
+}
+function render(){
+  document.getElementById("credit").textContent = S.credit;
+  document.getElementById("severity").textContent = S.severity;
+  document.getElementById("turn").textContent = Math.min(S.turn,12) + " / 12";
+  document.getElementById("provisional").textContent = S.provisional ? "稼働中" : "なし";
+  document.getElementById("cpumode").textContent = cpuMode();
+  for(const k of ["p","c","d"]){
+    const s = S[k];
+    document.getElementById(k+"-energy").textContent = s.energy;
+    document.getElementById(k+"-inf").textContent = s.inf;
+    document.getElementById(k+"-resp").textContent = s.resp;
+    document.getElementById(k+"-contrib").textContent = s.contrib;
+    document.getElementById(k+"-score").textContent = score(s);
+    document.getElementById(k+"-field").textContent = "場札: " + (s.fields.length ? s.fields.join(", ") : "なし");
+    if(k!=="p") document.getElementById(k+"-handcount").textContent = s.hand.length;
+  }
+  const hand = document.getElementById("p-hand");
+  hand.innerHTML = "";
+  for(const id of S.p.hand){
+    const def = CARDS[id];
+    const div = document.createElement("div");
+    div.className = "card";
+    div.innerHTML = "<h3>《" + def.name + "》</h3><div class='cost'>コスト " + def.cost + "（" + def.type + "）</div><div>" + def.text + "</div>";
+    const btn = document.createElement("button");
+    btn.textContent = "使う";
+    btn.disabled = !canPlay(S.p, id);
+    btn.onclick = ()=>{ playCard(S.p, id, false); };
+    div.appendChild(btn);
+    hand.appendChild(div);
+  }
+  document.getElementById("endturn").disabled = S.over;
+}
+document.getElementById("endturn").onclick = endTurn;
+reset();
+</script>
+</body>
+</html>
