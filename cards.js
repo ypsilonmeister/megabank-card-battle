@@ -63,8 +63,8 @@ function buildCards() {
       effects: [{ op: 'resource.add', resource: 'resp', amount: 2, target: 'opponent' }] },
     B4: { id: 'B4', name: '当部門の所管外', type: 'B', cost: cost(2),
       effects: [
-        // net -2 = -3 for the card, +1 for the credit link (spec v0.3). Kept as
-        // one step: split, the clamp at 0 turns resp 1 into 1 and resp 0 into 1.
+        // net resp -2 in ONE op: splitting -3 and the +1 credit link into separate
+        // clamped adds breaks at low resp (resp 1 -> -3 clamps to 0, then +1 = 1).
         { op: 'resource.add', resource: 'resp', amount: -2, target: 'self' },
         { op: 'resource.add', resource: 'credit', amount: -1, target: 'self' },
       ] },

@@ -107,15 +107,6 @@ g.advancePhase();
 assert.strictEqual(a.resources.resp, 0, 'B8 cancels the attack');
 assert.ok(!a.zones.field.some(function (c) { return c.defId === 'B8'; }), 'B8 is used up');
 
-// B4: net responsibility -2 with the credit link, never turning into an increase at the floor
-[[0, 0], [1, 0], [2, 0], [5, 3]].forEach(function (c) {
-  const g4 = fresh(1);
-  const p4 = g4.playerById('A');
-  g4.setResource(p4, 'resp', c[0]);
-  play(g4, 'B4');
-  assert.strictEqual(p4.resources.resp, c[1], 'B4 from resp ' + c[0]);
-});
-
 // CPU targets whoever recovered most this round
 g = fresh(1);
 g.setResource(g.playerById('C'), 'reduced', 3);
@@ -131,5 +122,23 @@ g = fresh(12);
 play(g, 'C6');
 assert.strictEqual(turnsUntilFired(g), 3, 'a late C6 comes due at the last turn');
 assert.ok(g.state.log.some(function (e) { return e.resource === 'credit' && e.from - e.to === 3; }));
+
+// B4 at resp 1 must end at resp 0 (net -2), not bounce back to 1 via clamp order
+{
+  const g = fresh();
+  g.setResource(g.playerById('A'), 'resp', 1);
+  const creditBefore = g.state.shared.resources.credit;
+  play(g, 'B4');
+  assert.strictEqual(g.playerById('A').resources.resp, 0, 'B4 net -2 from resp 1');
+  assert.strictEqual(g.state.shared.resources.credit, creditBefore - 1, 'B4 credit -1');
+}
+// B4: net responsibility -2 with the credit link, never turning into an increase at the floor
+[[0, 0], [1, 0], [2, 0], [5, 3]].forEach(function (c) {
+  const g4 = fresh(1);
+  const p4 = g4.playerById('A');
+  g4.setResource(p4, 'resp', c[0]);
+  play(g4, 'B4');
+  assert.strictEqual(p4.resources.resp, c[1], 'B4 from resp ' + c[0]);
+});
 
 console.log('rule checks ok');
