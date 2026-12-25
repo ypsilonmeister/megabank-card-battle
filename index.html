@@ -1053,7 +1053,7 @@
     B4: '責任逃れ 自分の責任-2・信用-1', B5: '選んだ相手の次の復旧を半減', B6: '全員の場札を1枚ずつ破壊',
     B7: '信用+1・自分の次の復旧-1', B8: '場札 自分の責任+を1回だけ無効化', B9: '首位の派閥場札を破壊・影響力最多の相手-2',
     B10: 'UR 全員の場札を破壊し影響力を5に戻す', B11: '場札 発言力の上限+1',
-    C1: '信用+2・次の発言力-2', C2: '信用+1・責任+1。手札にあると照会・改善命令を防ぐ', C3: '信用+1',
+    C1: '信用+2・次の発言力-2', C2: '信用+1・責任+1。手札にあると照会・改善命令を防ぐ（防ぐと消費）', C3: '信用+1',
     C4: '場札 イベントの信用減を1点防ぐ（1回）', C5: '影響力最多の相手の影響力-2（対外対応には数えない）',
     C6: '信用+2。3ラウンド以内（最終Rまで）に収束しないと信用-3'
   };
@@ -1545,6 +1545,7 @@
   var busy = false;
   var selectedUid = null;
   var uiLog = [];
+  var lastEventArtId = null;
   var lastMetrics = null;
   var resultShown = false;
   var gameGen = 0;
@@ -2091,8 +2092,7 @@
     }).join('');
     var chips = fieldChips + pBadges;
     if (!chips) chips = '<span class="fchip empty">場は空</span>';
-    var pips = '';
-    for (var i = 0; i < Math.min(p.resources.energy, 10); i++) pips += '●';
+    var pips = p.resources.energy > 7 ? '●×' + p.resources.energy : Array(p.resources.energy + 1).join('●');
     var line = lineFor(id);
 
     el.innerHTML = '';
@@ -2183,8 +2183,9 @@
       // 見出しと同じ出来事は繰り返さず、ひとつ前の出来事だけを出す
       var earlier = uiLog.slice(0, headAt).filter(function (l) { return !l.minor; });
       var recent = earlier.length ? escapeHtml(earlier[earlier.length - 1].text) : '';
-      var artHtml = (last.ev && last.evId)
-        ? '<img class="stage-art" src="assets/events/' + last.evId + '.webp" alt="" onerror="this.style.display=\'none\'">'
+      if (last.ev && last.evId) lastEventArtId = last.evId;
+      var artHtml = lastEventArtId
+        ? '<img class="stage-art" src="assets/events/' + lastEventArtId + '.webp" alt="" onerror="this.style.display=\'none\'">'
         : '';
       stage.innerHTML = artHtml + '<div class="head' + headCls + '">' + escapeHtml(last.head) + '</div>' +
         '<div class="latest">' + recent + '</div>';
@@ -2487,6 +2488,7 @@
     busy = false;
     selectedUid = null;
     uiLog = [];
+    lastEventArtId = null;
     lastMetrics = null;
     resultShown = false;
     Motion.clearMetrics();
