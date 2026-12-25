@@ -63,9 +63,10 @@ function buildCards() {
       effects: [{ op: 'resource.add', resource: 'resp', amount: 2, target: 'opponent' }] },
     B4: { id: 'B4', name: '当部門の所管外', type: 'B', cost: cost(2),
       effects: [
-        { op: 'resource.add', resource: 'resp', amount: -3, target: 'self' },
+        // net -2 = -3 for the card, +1 for the credit link (spec v0.3). Kept as
+        // one step: split, the clamp at 0 turns resp 1 into 1 and resp 0 into 1.
+        { op: 'resource.add', resource: 'resp', amount: -2, target: 'self' },
         { op: 'resource.add', resource: 'credit', amount: -1, target: 'self' },
-        { op: 'resource.add', resource: 'resp', amount: 1, target: 'self' }, // credit link
       ] },
     B5: { id: 'B5', name: '決裁待ち', type: 'B', cost: cost(2),
       effects: [{ op: 'state.add', state: 'halveRecovery', amount: 1, target: 'opponent', scoreHint: 3 }] },

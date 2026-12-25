@@ -107,6 +107,15 @@ g.advancePhase();
 assert.strictEqual(a.resources.resp, 0, 'B8 cancels the attack');
 assert.ok(!a.zones.field.some(function (c) { return c.defId === 'B8'; }), 'B8 is used up');
 
+// B4: net responsibility -2 with the credit link, never turning into an increase at the floor
+[[0, 0], [1, 0], [2, 0], [5, 3]].forEach(function (c) {
+  const g4 = fresh(1);
+  const p4 = g4.playerById('A');
+  g4.setResource(p4, 'resp', c[0]);
+  play(g4, 'B4');
+  assert.strictEqual(p4.resources.resp, c[1], 'B4 from resp ' + c[0]);
+});
+
 // CPU targets whoever recovered most this round
 g = fresh(1);
 g.setResource(g.playerById('C'), 'reduced', 3);

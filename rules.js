@@ -30,9 +30,19 @@ function loseCredit(game, n, why) {
   // C4 (field) blocks 1 point, once
   for (const p of game.state.players) {
     const i = p.zones.field.findIndex(function (c) { return c.defId === 'C4'; });
-    if (i >= 0 && n > 0) { p.zones.discard.push(p.zones.field.splice(i, 1)[0]); n -= 1; break; }
+    if (i >= 0 && n > 0) {
+      p.zones.discard.push(p.zones.field.splice(i, 1)[0]); n -= 1;
+      game.state.log.push({ turn: game.state.turn, type: 'note', note: 'C4', player: p.id }); // for the battle log
+      break;
+    }
   }
   if (n > 0) game.addResource(game.state.players[0], 'credit', -n);
+}
+
+// Log-only marker: the resource changes that follow have this cause.
+// The UI uses it to explain them in the battle log; the engine ignores it.
+function mark(game, cause, playerId) {
+  game.state.log.push({ turn: game.state.turn, type: 'cause', cause: cause, player: playerId || null });
 }
 
 function resolveEvent(game, defId) {
@@ -90,11 +100,12 @@ function pickTarget(game, actorId) {
 function settleShields(game) {
   game.state.players.forEach(function (p) {
     const i = p.zones.field.findIndex(function (c) { return c.defId === 'B8'; });
-    const mark = p.resources.b8Mark;
-    if (i < 0) { if (mark >= 0) game.setResource(p, 'b8Mark', -1); return; }
-    if (mark < 0 || p.resources.resp < mark) { game.setResource(p, 'b8Mark', p.resources.resp); return; }
-    if (p.resources.resp > mark) {
-      game.setResource(p, 'resp', mark);
+    const level = p.resources.b8Mark;
+    if (i < 0) { if (level >= 0) game.setResource(p, 'b8Mark', -1); return; }
+    if (level < 0 || p.resources.resp < level) { game.setResource(p, 'b8Mark', p.resources.resp); return; }
+    if (p.resources.resp > level) {
+      mark(game, 'B8', p.id);
+      game.setResource(p, 'resp', level);
       p.zones.discard.push(p.zones.field.splice(i, 1)[0]);
       game.setResource(p, 'b8Mark', -1);
     }
@@ -112,7 +123,7 @@ function disasterStep(game, cfg) {
     const i = p.zones.field.findIndex(function (c) { return c.defId === 'A8'; });
     if (i >= 0) { p.zones.discard.push(p.zones.field.splice(i, 1)[0]); negated = true; break; }
   }
-  if (!negated) game.addResource(first, 'severity', cfg.growth);
+  if (!negated) { mark(game, 'growth'); game.addResource(first, 'severity', cfg.growth); }
   // draw an event
   const env = game.state.environment.zones;
   if (!env.deck.length && env.discard.length) { env.deck = env.discard; env.discard = []; }
@@ -121,6 +132,7 @@ function disasterStep(game, cfg) {
   if (game.getResource(first, 'negateEvent') >= 1) {
     game.setResource(first, 'negateEvent', 0);
   } else {
+    mark(game, 'event');
     resolveEvent(game, card.defId);
   }
   env.discard.push(card);
@@ -130,7 +142,7 @@ function roundEnd(game) {
   const players = game.state.players;
   if (game.getResource(players[0], 'journalist') >= 1) {
     const anyOutward = players.some(function (p) { return p.states.some(function (s) { return s.id === 'outward'; }); });
-    if (!anyOutward) loseCredit(game, 2, '記者が嗅ぎつけた');
+    if (!anyOutward) { mark(game, 'journalist'); loseCredit(game, 2, '記者が嗅ぎつけた'); }
     game.setResource(players[0], 'journalist', 0);
   }
   players.forEach(function (p) { p.states = p.states.filter(function (s) { return s.id !== 'outward'; }); });
@@ -138,7 +150,7 @@ function roundEnd(game) {
   players.push(players.shift());
   // the recovery leader takes the blame (主担当への責任集中)
   const lead = [...players].sort(function (a, b) { return b.resources.reduced - a.resources.reduced; })[0];
-  if (lead && lead.resources.reduced >= 4) game.addResource(lead, 'resp', 1);
+  if (lead && lead.resources.reduced >= 4) { mark(game, 'lead', lead.id); game.addResource(lead, 'resp', 1); }
 }
 
 function buildRules(deckIds, eventIds, tune) {
@@ -201,11 +213,13 @@ function buildRules(deckIds, eventIds, tune) {
         const roundsLeft = cfg.rounds - game.state.turn + 1;
         const turns = Math.min(cfg.forecastRounds, roundsLeft) * n - game.state.currentPlayerIndex;
         game.applyEffect({ op: 'effect.delay', turns: turns, effects: [
+          { op: 'custom', handler: 'markForecast' },
           { op: 'flow.branch',
             if: { resource: 'severity', op: '>', value: 0, target: 'self' },
             then: [{ op: 'resource.add', resource: 'credit', amount: -3, target: 'self' }] },
         ] }, ctx.actor);
       },
+      markForecast: function (game, ctx) { mark(game, 'forecast', ctx.actor.id); },
       destroyFieldEach: function (game) {
         game.state.players.forEach(function (p) {
           if (p.zones.field.length) p.zones.discard.push(p.zones.field.shift());
@@ -236,9 +250,10 @@ function buildRules(deckIds, eventIds, tune) {
         const relapse = p.states.find(function (x) { return x.id === 'relapse'; });
         if (relapse) {
           p.states = p.states.filter(function (x) { return x.id !== 'relapse'; });
+          mark(game, 'relapse', p.id);
           game.addResource(p, 'severity', relapse.magnitude || 1);
         }
-        if (hasField(game, p, 'B1')) game.addResource(p, 'inf', 1);
+        if (hasField(game, p, 'B1')) { mark(game, 'B1', p.id); game.addResource(p, 'inf', 1); }
         const cap = Math.min(2 + game.state.turn, 10) + (hasField(game, p, 'B11') ? 1 : 0);
         const energy = Math.max(0, cap + p.resources.energyAdj);
         game.setResource(p, 'energy', energy);
