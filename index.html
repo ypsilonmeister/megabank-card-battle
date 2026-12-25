@@ -886,6 +886,9 @@
   #my-hand .card .card-flavor { margin-top: auto; }
   @media (max-height: 860px) { #my-hand .card { height: 170px; } }
   @media (max-height: 780px) { #my-hand .card { height: 150px; } }
+
+  /* ===== Stage log: never scrolls (latest 2 lines, clipped) ===== */
+  #stage .latest { overflow: hidden; max-height: 32px; }
 </style>
 </head>
 <body>
@@ -2010,7 +2013,7 @@
     } else if (last) {
       var headCls = last.ev ? ' ev' : (last.kind === 'negate' ? ' neg' : '');
       stage.classList.toggle('is-ev', !!last.ev);
-      var recent = uiLog.slice(-3).reverse().map(function (l) { return escapeHtml(l.text); }).join('<br>');
+      var recent = uiLog.slice(-2).reverse().map(function (l) { return escapeHtml(l.text); }).join('<br>');
       stage.innerHTML = '<div class="head' + headCls + '">' + escapeHtml(last.head) + '</div>' +
         '<div class="latest">' + recent + '</div>';
       var headEl = stage.querySelector('.head');
