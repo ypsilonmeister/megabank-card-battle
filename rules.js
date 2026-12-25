@@ -95,6 +95,28 @@ function pickTarget(game, actorId) {
   return tied[Math.floor(game.rng() * tied.length)].id;
 }
 
+// True when playing this card right now leaves the shared credit at 0, which
+// loses the game for everyone (the judge checks credit before recovery, so even
+// a finishing recovery does not save it).
+function wipesEveryone(game, def) {
+  const change = (def.effects || []).reduce(function (sum, e) {
+    return e.op === 'resource.add' && e.resource === 'credit' ? sum + e.amount : sum;
+  }, 0);
+  return change < 0 && game.state.shared.resources.credit + change <= 0;
+}
+
+// The game as the CPU should see it: cards that would wipe everyone are not
+// playable. Humans still can play them; only CPU choices go through this view.
+function cpuView(game) {
+  return Object.assign({}, game, {
+    canPlay: function (player, instance) {
+      const def = game.cardDefs[instance.defId];
+      if (def && wipesEveryone(game, def)) return { ok: false, reason: 'would lose for everyone' };
+      return game.canPlay(player, instance);
+    },
+  });
+}
+
 // B8: cancels the first responsibility increase after it was fielded.
 // b8Mark is the level to restore; it follows responsibility downwards.
 function settleShields(game) {
@@ -309,6 +331,7 @@ const cpuProfiles = {
 const exported = {
   buildRules: buildRules, cpuProfiles: cpuProfiles, scoreOf: scoreOf,
   CONFIG: CONFIG, needsTarget: needsTarget, pickTarget: pickTarget,
+  wipesEveryone: wipesEveryone, cpuView: cpuView,
 };
 if (typeof module !== 'undefined' && module.exports) module.exports = exported;
 global.MegabankRules = exported;
