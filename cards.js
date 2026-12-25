@@ -20,7 +20,8 @@ function buildCards() {
     A2: { id: 'A2', name: '切り戻し', type: 'A', cost: cost(3),
       effects: [
         { op: 'custom', handler: 'recover', amount: 3, scoreHint: 9 },
-        { op: 'effect.delay', turns: 1, effects: [{ op: 'resource.add', resource: 'severity', amount: 1, target: 'self' }] },
+        // delay counts player turns: 3 = just before this player's next turn
+        { op: 'effect.delay', turns: 3, effects: [{ op: 'resource.add', resource: 'severity', amount: 1, target: 'self' }] },
       ] },
     A3: { id: 'A3', name: '暫定対応', type: 'A', cost: cost(2),
       effects: [
@@ -41,7 +42,7 @@ function buildCards() {
     A6: { id: 'A6', name: '旧行システムの迂回', type: 'A', cost: cost(3),
       effects: [
         { op: 'custom', handler: 'recover', amount: 3, contrib: 2, scoreHint: 8 },
-        { op: 'resource.add', resource: 'resp', amount: 1, target: 'mostActive' },
+        { op: 'resource.add', resource: 'resp', amount: 1, target: 'opponent' },
       ] },
     A7: { id: 'A7', name: '全面再起動', type: 'A', cost: cost(5),
       effects: [
@@ -58,7 +59,7 @@ function buildCards() {
       effects: [{ op: 'resource.add', resource: 'energy', amount: 2, target: 'self' }] },
     B3: { id: 'B3', name: '責任の所在', type: 'B', cost: cost(3),
       playCondition: { resource: 'reduced', op: '>=', value: 1, target: 'self' },
-      effects: [{ op: 'resource.add', resource: 'resp', amount: 2, target: 'mostActive' }] },
+      effects: [{ op: 'resource.add', resource: 'resp', amount: 2, target: 'opponent' }] },
     B4: { id: 'B4', name: '当部門の所管外', type: 'B', cost: cost(2),
       effects: [
         { op: 'resource.add', resource: 'resp', amount: -2, target: 'self' },
@@ -66,7 +67,7 @@ function buildCards() {
         { op: 'resource.add', resource: 'resp', amount: 1, target: 'self' }, // credit link
       ] },
     B5: { id: 'B5', name: '決裁待ち', type: 'B', cost: cost(2),
-      effects: [{ op: 'state.add', state: 'halveRecovery', amount: 1, target: 'mostActive' }] },
+      effects: [{ op: 'state.add', state: 'halveRecovery', amount: 1, target: 'opponent' }] },
     B6: { id: 'B6', name: '旧行間の公平性', type: 'B', cost: cost(2),
       effects: [{ op: 'custom', handler: 'destroyFieldEach' }] },
     B7: { id: 'B7', name: '経営層への忖度', type: 'B', cost: cost(1),
@@ -111,11 +112,7 @@ function buildCards() {
       effects: [
         { op: 'resource.add', resource: 'credit', amount: 2, target: 'self' },
         { op: 'state.add', state: 'outward', amount: 1, target: 'self' },
-        { op: 'effect.delay', turns: 3, effects: [
-          { op: 'flow.branch',
-            if: { resource: 'severity', op: '>', value: 0, target: 'self' },
-            then: [{ op: 'resource.add', resource: 'credit', amount: -3, target: 'self' }] },
-        ] },
+        { op: 'custom', handler: 'forecast' },
       ] },
 
     // --- D: environment events (resolved by the disaster hook in rules.js) ---
