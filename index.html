@@ -811,6 +811,40 @@
     .fcard { width: 58px; } .fcard-art { height: 19px; font-size: 10px; }
   }
 
+
+  /* ===== Detail = enlarged card (jinken zoom-style) ===== */
+  #detail {
+    left: 50%; right: auto; transform: translateX(-50%);
+    width: min(700px, calc(100vw - 16px)); bottom: 10px;
+    background: rgba(17,21,27,.97); color: #f6f1e3;
+    border: 1px solid rgba(201,162,75,.55); border-radius: 14px;
+    padding: 12px;
+  }
+  #detail.open { display: flex; gap: 12px; align-items: stretch; }
+  .zoom-card { width: 212px; min-height: 252px; flex: 0 0 auto; cursor: default; }
+  .zoom-card .card-art { height: 74px; }
+  .zoom-card .card-art span { font-size: 30px; }
+  .zoom-card .card-title { font-size: 15px; }
+  .zoom-card .card-text { font-size: 12px; }
+  .zoom-card .card-flavor { font-size: 10.5px; }
+  .zoom-side { display: flex; flex-direction: column; gap: 6px; flex: 1 1 auto; min-width: 0; justify-content: center; }
+  .dpred { font-size: 13.5px; font-weight: 800; color: #ebd07f; }
+  .dpred.ng { color: #f0a5a5; }
+  #detail .dreason { color: #f0a5a5; margin-top: 0; }
+  #detail .drow { margin-top: 6px; }
+  #detail button.play {
+    background: linear-gradient(180deg, #e9c879, #c9a24b); color: #261e14;
+    border: 1px solid #8a6d2f; border-radius: 9px; font-weight: 900;
+  }
+  #detail button.play:disabled { filter: grayscale(.7); opacity: .45; }
+  #detail button.close { background: #242b36; color: #f6f1e3; border: 1px solid rgba(201,162,75,.4); border-radius: 9px; }
+  @media (max-width: 560px) {
+    #detail.open { flex-direction: column; align-items: center; }
+    .zoom-card { width: 176px; min-height: 0; }
+    .zoom-card .card-art { height: 50px; }
+    .zoom-card .card-art span { font-size: 22px; }
+    .zoom-side { width: 100%; }
+  }
 </style>
 </head>
 <body>
@@ -2063,14 +2097,20 @@
     var check = game.canPlay(p, instance);
     var reasonHtml = check.ok ? '' : '<div class="dreason">' + escapeHtml(unplayableReason(p, instance)) + '</div>';
     var d = document.getElementById('detail');
-    d.innerHTML = '<div class="card-art detail-art t' + def.type + '"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
-      '<span class="dname">《' + escapeHtml(def.name) + '》</span> ' +
-      '<span style="font-size:11px;opacity:.7">' + (def.id === 'B10' ? 'UR・' : '') + TYPE_LABEL[def.type] + '／コスト ' + (def.cost ? def.cost.amount : 0) + '</span>' +
-      '<div class="deffect">' + escapeHtml(TEXT[def.id] || '') + '</div>' +
-      '<div class="dflavor">「' + escapeHtml(FLAVOR[def.id] || '') + '」</div>' +
-      reasonHtml +
+    var costN = def.cost ? def.cost.amount : 0;
+    var energyNow = p.resources.energy;
+    var predHtml = costN > 0
+      ? '<div class="dpred' + (energyNow < costN ? ' ng' : '') + '">発言力 ' + energyNow + ' → ' + (energyNow - costN) + (energyNow < costN ? '（あと ' + (costN - energyNow) + ' 必要）' : '') + '</div>'
+      : '<div class="dpred">発言力 ' + energyNow + '（コストなし）</div>';
+    d.innerHTML = '<div class="zoom-card card t' + def.type + (def.id === 'B10' ? ' ur' : '') + '">' +
+      '<div class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span><span class="cost">' + costN + '</span></div>' +
+      '<div class="card-title">《' + escapeHtml(def.name) + '》</div>' +
+      '<div class="card-art"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
+      '<p class="card-text">' + escapeHtml(TEXT[def.id] || '') + '</p>' +
+      '<p class="card-flavor">「' + escapeHtml(FLAVOR[def.id] || '') + '」</p></div>' +
+      '<div class="zoom-side">' + predHtml + reasonHtml +
       '<div class="drow"><button type="button" class="play" id="d-play"' + (check.ok ? '' : ' disabled') + '>発動</button>' +
-      '<button type="button" class="close" id="d-close">閉じる</button></div>';
+      '<button type="button" class="close" id="d-close">閉じる</button></div></div>';
     d.className = 'open';
     document.getElementById('d-play').addEventListener('click', function () {
       var prevLogLen = game.state.log.length;
