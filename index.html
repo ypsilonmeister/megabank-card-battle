@@ -845,6 +845,11 @@
     .zoom-card .card-art span { font-size: 22px; }
     .zoom-side { width: 100%; }
   }
+
+  /* ===== Card art images (glyph stays as fallback behind) ===== */
+  .card-art { position: relative; overflow: hidden; }
+  .card-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+  .fcard-art { background-size: cover; background-position: center; color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.8); }
 </style>
 </head>
 <body>
@@ -1854,7 +1859,7 @@
     var per = PERSONA[id];
     var fieldChips = p.zones.field.map(function (c) {
       var fd = game.cardDefs[c.defId];
-      return '<span class="fcard t' + fd.type + '"><span class="fcard-art">' + escapeHtml(GLYPH[fd.id] || '札') + '</span><span class="fcard-name">《' + escapeHtml(fd.name) + '》</span></span>';
+      return '<span class="fcard t' + fd.type + '"><span class="fcard-art" style="background-image:url(assets/cards/' + fd.id + '.webp)">' + escapeHtml(GLYPH[fd.id] || '札') + '</span><span class="fcard-name">《' + escapeHtml(fd.name) + '》</span></span>';
     }).join('');
     var pBadges = buildPlayerBadges(p).map(function (b) {
       return '<span class="sbadge ' + b.cls + '">' + escapeHtml(b.text) + '</span>';
@@ -1915,7 +1920,7 @@
         card.innerHTML = '<div class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span>' +
           '<span class="cost">' + costN + '</span></div>' +
           '<div class="card-title">《' + escapeHtml(def.name) + '》</div>' +
-          '<div class="card-art"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
+          '<div class="card-art"><img src="assets/cards/' + def.id + '.webp" alt="" onerror="this.style.display=\'none\'"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
           '<p class="card-text">' + escapeHtml(TEXT[def.id] || '') + '</p>' +
           '<p class="card-flavor">' + escapeHtml(FLAVOR[def.id] || '') + '</p>';
         card.addEventListener('click', function () { selectCard(c); });
@@ -2107,7 +2112,7 @@
     d.innerHTML = '<div class="zoom-card card t' + def.type + (def.id === 'B10' ? ' ur' : '') + '">' +
       '<div class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span><span class="cost">' + costN + '</span></div>' +
       '<div class="card-title">《' + escapeHtml(def.name) + '》</div>' +
-      '<div class="card-art"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
+      '<div class="card-art"><img src="assets/cards/' + def.id + '.webp" alt="" onerror="this.style.display=\'none\'"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
       '<p class="card-text">' + escapeHtml(TEXT[def.id] || '') + '</p>' +
       '<p class="card-flavor">「' + escapeHtml(FLAVOR[def.id] || '') + '」</p></div>' +
       '<div class="zoom-side">' + predHtml + reasonHtml +
