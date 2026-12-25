@@ -80,7 +80,8 @@ function skilledValue(game, p, defId) {
 
 const POLICIES = {
   cpu: function (game, p) {
-    const pick = Cpu.choosePlay(game, p.id, Rules.cpuProfiles[p.id] || Rules.cpuProfiles.B);
+    const view = Rules.cpuView ? Rules.cpuView(game) : game; // SIM_ROOT may point at older rules
+    const pick = Cpu.choosePlay(view, p.id, Rules.cpuProfiles[p.id] || Rules.cpuProfiles.B);
     return pick && pick.uid;
   },
   skilled: function (game, p) {

@@ -19,12 +19,13 @@ function playOne(seed) {
     let guard = 20;
     while (guard-- > 0 && !game.state.over) {
       const profile = Rules.cpuProfiles[player.id] || Rules.cpuProfiles.B;
-      const pick = Cpu.choosePlay(game, player.id, profile);
+      const view = Rules.cpuView(game);
+      const pick = Cpu.choosePlay(view, player.id, profile);
       const opts = { targetPlayerId: Rules.pickTarget(game, player.id) };
       if (pick) { game.playCard(player.id, pick.uid, opts); continue; }
       const rec = player.zones.hand.find(function (c) {
         const def = game.cardDefs[c.defId];
-        return def.type === 'A' && game.canPlay(player, c).ok;
+        return def.type === 'A' && view.canPlay(player, c).ok;
       });
       if (rec) { game.playCard(player.id, rec.uid, opts); continue; }
       break;
@@ -139,6 +140,40 @@ assert.ok(g.state.log.some(function (e) { return e.resource === 'credit' && e.fr
   g4.setResource(p4, 'resp', c[0]);
   play(g4, 'B4');
   assert.strictEqual(p4.resources.resp, c[1], 'B4 from resp ' + c[0]);
+});
+
+// CPU never plays a card that loses the game for everyone on the spot.
+// Endgame seen at seed 1346: last round, C leads and holds 全面再起動.
+[1, 2].forEach(function (credit) {
+  const g = fresh(12);
+  const cpu = g.currentPlayer();
+  cpu.zones.hand.length = 0;
+  g.giveCard(cpu.id, 'A7', 'hand');
+  g.setResource(cpu, 'energy', 10);
+  g.setResource(cpu, 'contrib', 30);
+  g.setResource(cpu, 'credit', credit);
+  g.setResource(cpu, 'severity', 1);
+  assert.strictEqual(Cpu.choosePlay(g, cpu.id, Rules.cpuProfiles.C).defId, 'A7', 'the unfiltered CPU would pick it');
+  assert.strictEqual(Cpu.choosePlay(Rules.cpuView(g), cpu.id, Rules.cpuProfiles.C), null, 'A7 at credit ' + credit);
+  g.giveCard(cpu.id, 'C3', 'hand');
+  assert.strictEqual(Cpu.choosePlay(Rules.cpuView(g), cpu.id, Rules.cpuProfiles.B).defId, 'C3', 'the next best card is still played');
+  g.setResource(cpu, 'credit', 3);
+  assert.ok(Rules.cpuView(g).canPlay(cpu, cpu.zones.hand[0]).ok, 'A7 stays playable with credit to spare');
+});
+
+// wipesEveryone agrees with the engine for every playable card at low credit
+[1, 2].forEach(function (credit) {
+  const cards = Cards.buildCards();
+  Array.from(new Set(Cards.buildDeckIds())).forEach(function (defId) {
+    const g = fresh(1);
+    const p = g.playerById('A');
+    g.setResource(p, 'credit', credit);
+    g.setResource(p, 'reduced', 1); // unlocks B3
+    const card = g.giveCard('A', defId, 'hand');
+    const predicted = Rules.wipesEveryone(g, cards[defId]);
+    assert.strictEqual(g.playCard('A', card.uid, { targetPlayerId: 'B' }).ok, true, defId);
+    assert.strictEqual(g.state.winner === 'all-lose', predicted, defId + ' at credit ' + credit);
+  });
 });
 
 console.log('rule checks ok');

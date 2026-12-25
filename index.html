@@ -2421,7 +2421,7 @@
     var count = 0;
     function step() {
       if (gen !== gameGen || game.state.over || count++ >= 12) { done(); return; }
-      var choice = CardBattleCpu.choosePlay(game, id, MegabankRules.cpuProfiles[id]);
+      var choice = CardBattleCpu.choosePlay(MegabankRules.cpuView(game), id, MegabankRules.cpuProfiles[id]);
       if (!choice) { done(); return; }
       var prevLogLen = game.state.log.length;
       var prevOver = game.state.over;
