@@ -42,7 +42,7 @@ function resolveEvent(game, defId) {
     case 'D5': game.setResource(first, 'banA4', 1); break;
     case 'D6': {
       const sorted = [...players].sort(function (a, b) { return b.resources.resp - a.resources.resp; });
-      if (sorted[0] !== sorted[sorted.length - 1]) {
+      if (sorted[0].resources.resp !== sorted[sorted.length - 1].resources.resp) {
         game.addResource(sorted[0], 'resp', 1);
         game.addResource(sorted[sorted.length - 1], 'inf', 2);
       }
