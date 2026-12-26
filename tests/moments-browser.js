@@ -26,7 +26,7 @@ async function match(browser,seed,width,height) {
   const last=log.split('\n').filter(x=>x.includes(' が 《')).pop(), play=last&&last.match(/([ABC])派）? が 《([^》]+)》/);
   assert(play,'A played card must precede this ending');
   assert(verdict.includes(play[1]+'派の《'+play[2]+'》'));
-  if(seed===1) {
+  if(seed===2) {
     const winner=(await page.locator('.res-row.winner .res-name').textContent()).match(/([ABC])派/)[1];
     assert.notEqual(play[1],winner);assert(verdict.includes('復旧は'+play[1]+'派、勝利は'+winner+'派'));
     if(process.env.BANK_PREVIEW) await page.screenshot({path:process.env.BANK_PREVIEW});
@@ -48,5 +48,5 @@ async function match(browser,seed,width,height) {
  }finally{await page.close();}
 }
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined});try{
- await Promise.all([match(browser,1,390,844),match(browser,14577,1363,936)]);
+ await Promise.all([match(browser,2,390,844),match(browser,14577,1363,936)]);
 } finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
