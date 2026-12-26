@@ -107,8 +107,20 @@ function wipesEveryone(game, def) {
 
 // The game as the CPU should see it: cards that would wipe everyone are not
 // playable. Humans still can play them; only CPU choices go through this view.
+function stamp(game, p, card, title, detail) {
+  game.state.log.push({type:'continuity', turn:game.state.turn, player:p.id, card, title, detail});
+}
+function rivalHasProof(game,p) { return game.opponentsOf(p).some(q=>q.resources.reduced>=2); }
 function cpuView(game) {
-  return Object.assign({}, game, {
+  const p=game.currentPlayer(), s=game.state.shared.resources;
+  // Modify the scoring view, not real definitions, using public prerequisites.
+  const defs=Object.create(game.cardDefs);
+  for (const [id,bonus] of [['A9',s.provisional ? 6 : 0],['A10',s.credit<=4&&!s.provisional ? 3 : 0],
+       ['B13',rivalHasProof(game,p) ? 4 : -2],['C7',p.resources.reduced>=2 ? 5 : 0],
+       ['C8',s.credit<=4 ? 6 : -5],['B12',hasField(game,p,'B12') ? -2 : 0]]) {
+    if(defs[id]) defs[id]=Object.assign({},defs[id],{scoreHint:(defs[id].scoreHint||0)+bonus});
+  }
+  return Object.assign({}, game, {cardDefs:defs,
     canPlay: function (player, instance) {
       const def = game.cardDefs[instance.defId];
       if (def && wipesEveryone(game, def)) return { ok: false, reason: 'would lose for everyone' };
@@ -234,13 +246,34 @@ function buildRules(deckIds, eventIds, tune) {
     deck: deckIds,
     reactions: [],
     handlers: {
+      borrowCredit(game,ctx) {
+        const p=ctx.actor, proof=rivalHasProof(game,p), before=p.resources.inf;
+        game.addResource(p,'inf',proof ? 2 : 1);
+        if(proof && p.resources.inf-before>1) stamp(game,p,'B13','功績に相乗り','他派が今Rに2以上復旧。自派の影響力＋2。');
+      },
+      bulletin(game,ctx) {
+        const p=ctx.actor, proof=p.resources.reduced>=2, credit=game.getResource(p,'credit'), inf=p.resources.inf;
+        game.addResource(p,'credit',proof ? 2 : 1);
+        if(proof) {
+          game.addResource(p,'inf',1);
+          if(game.getResource(p,'credit')-credit>1 || p.resources.inf>inf)
+            stamp(game,p,'C7','速報の裏が取れた','自派の実復旧が根拠。信用＋'+(game.getResource(p,'credit')-credit)+'、影響力＋'+(p.resources.inf-inf)+'。');
+        }
+      },
       raiseShield: function (game, ctx) {
         game.setResource(ctx.actor, 'b8Mark', ctx.actor.resources.resp);
       },
       recover: function (game, ctx, effect) {
         const p = ctx.actor;
         settleShields(game); // the game may end on this recovery
-        let amount = effect.amount || 0;
+        const cash=effect.cashProvisional && game.getResource(p,'provisional')>0;
+        // Do not announce a combo if the unpaid base would reach the same floor.
+        const baseBeforeHalving=(effect.amount||0)-game.getResource(p,'recPenalty')-
+          (p.states.some(s=>s.id==='recoveryMinus')?1:0);
+        const baseActual=Math.min(game.getResource(p,'severity'),Math.max(0,
+          p.states.some(s=>s.id==='halveRecovery') ? Math.floor(baseBeforeHalving/2) : baseBeforeHalving));
+        let amount = (effect.amount || 0) + (cash ? 2 : 0);
+        if(cash) game.setResource(p,'provisional',0);
         amount -= game.getResource(p, 'recPenalty');
         if (p.states.some(function (s) { return s.id === 'recoveryMinus'; })) {
           amount -= 1;
@@ -254,6 +287,19 @@ function buildRules(deckIds, eventIds, tune) {
         if (actual > 0) {
           game.addResource(p, 'severity', -actual);
           game.addResource(p, 'reduced', actual);
+          if(cash && actual>baseActual) stamp(game,p,'A9','仮設から本復旧へ','暫定稼働を解除し、障害を実際に'+actual+'復旧。');
+          if(effect.rescueDesk && game.getResource(p,'credit')<=4 && !game.getResource(p,'provisional')) {
+            game.setResource(p,'provisional',1);
+            stamp(game,p,'A10','窓口を再開','信用4以下で実復旧。暫定稼働を確保。');
+          }
+          const i=p.zones.field.findIndex(c=>c.defId==='B12');
+          if(i>=0) {
+            const resp=p.resources.resp,inf=p.resources.inf;
+            p.zones.discard.push(p.zones.field.splice(i,1)[0]);
+            game.addResource(p,'resp',-1); game.addResource(p,'inf',1);
+            if(p.resources.resp!==resp||p.resources.inf!==inf)
+              stamp(game,p,'B12','引継ぎ完了','実復旧で連名印を使用。責任 '+resp+'→'+p.resources.resp+'、影響力 '+inf+'→'+p.resources.inf+'。');
+          }
         }
         const gain = effect.contrib != null ? effect.contrib : actual;
         if (gain > 0) game.addResource(p, 'contrib', gain);

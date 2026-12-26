@@ -31,6 +31,10 @@
       const removed=x.zones.field.filter(c=>!projected.some(remains=>remains.uid===c.uid && remains.defId===c.defId));
       if(removed.length)notes.push(x.id+'派の場から外れる：'+removed.map(c=>'《'+live.cardDefs[c.defId].name+'》').join('、')+'。');
     }
+    if(live.state.shared.resources.provisional !== st.shared.resources.provisional)
+      notes.push(st.shared.resources.provisional ? '暫定稼働を確保。' : '暫定稼働を解除。期限の障害7〜8を救う保険は消えます。');
+    for(const ev of st.log.filter(e=>e.type==='continuity')) notes.push(ev.title+'：'+ev.detail);
+    if(instance.defId==='B12') notes.push('次の自派の実復旧で消費。復旧0では使いません。');
     if(instance.defId==='B3') notes.push('条件成立：今ラウンドの自派の実復旧 '+p.resources.reduced+'。');
     if(instance.defId==='B5') notes.push(target+'派の次の復旧量を半分にします。');
     if(st.over) notes.push(st.winner==='all-lose'?'決着：信用崩壊で全派閥敗北。':'決着：完全復旧、'+st.winner+'派が勝利。');

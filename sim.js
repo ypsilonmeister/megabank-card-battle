@@ -46,6 +46,12 @@ function skilledValue(game, p, defId) {
   });
   const press = outwardNeeded ? 2 * creditW : 0;
   switch (defId) {
+    case 'A9': return recovery(s.provisional ? 3 : 1,null,0,0) - (roundsLeft===1 && s.severity>=10 ? 1 : 0);
+    case 'A10': return recovery(2,null,0,0) + (s.credit<=4 && !s.provisional ? 2 : 0);
+    case 'B12': return p.resources.resp && !p.zones.field.some(c=>c.defId==='B12') ? 3 : 1;
+    case 'B13': return rivals.some(q=>q.resources.reduced>=2) ? 2 : 1;
+    case 'C7': return p.resources.reduced>=2 ? 2*creditW+1+press : creditW+press;
+    case 'C8': return 3*creditW-2+press;
     case 'A1': return 1.5;
     case 'A2': return recovery(3, null, 0, 0) - 0.5;
     case 'A3': return 1 + (s.severity >= 7 && s.severity <= 9 && s.provisional < 1 && roundsLeft <= 3 ? 8 : 0);
