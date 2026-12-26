@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>メガバンク障害対応カードバトル</title>
+<link rel="stylesheet" href="engine/feedback.css">
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -640,6 +641,10 @@
     color: #ffb3b3;
     border-color: rgba(255,110,110,.55);
   }
+  .res-last-play { padding: 8px 10px; border-inline-start: 3px solid #b79957; background: #c9a24b17; }
+  .res-last-play p { margin: 3px 0; font-size: .85em; }
+  .res-last-play small { font-variant-numeric: tabular-nums; }
+  :root { --cb-feedback-bg: #222321; --cb-feedback-neutral: #dfc075; }
   .res-reason { font-size: 12.5px; line-height: 1.5; margin: 0; }
   .res-tie { font-size: 11.5px; color: #ffd75e; margin: 0; }
   .res-shared {
@@ -1040,6 +1045,8 @@
 
 <script src="engine/engine.js"></script>
 <script src="engine/cpu.js"></script>
+<script src="engine/feedback.js"></script>
+<script src="moments.js"></script>
 <script src="cards.js"></script>
 <script src="rules.js"></script>
 <script>
@@ -1578,6 +1585,20 @@
   var lastMetrics = null;
   var resultShown = false;
   var gameGen = 0;
+  var feedback = CardBattleFeedback.create({ motion: function () { return Motion.getMode()==='normal'; } });
+  var terminalMoment = null;
+  function settleMoment(before, actor, card) {
+    var moment = MegabankMoments.describe(before, captureMetrics(), {
+      actor: actor, card: card, winner: game.state.over ? game.state.winner : null
+    });
+    if (!moment) return;
+    if (uiLog.length) uiLog[uiLog.length - 1].moment = moment.title;
+    if (game.state.over) {
+      // The native results dialog is on the top layer. Present the decisive play
+      // in that dialog instead of competing with it underneath.
+      feedback.clear(); terminalMoment = moment;
+    } else feedback.show(moment);
+  }
 
   function score(p) { return p.resources.contrib + p.resources.inf - p.resources.resp * 2; }
 
@@ -1711,6 +1732,7 @@
       var r = Math.min(l.round, 12);
       if (r !== round) { round = r; lines.push('■ ラウンド ' + r); }
       lines.push(l.text);
+      if (l.moment) lines.push('◆ ' + l.moment);
       if (l.changes) lines.push('└ ' + l.changes);
     });
     return lines.join('\n');
@@ -2293,6 +2315,20 @@
     reason.className = 'res-reason';
     reason.textContent = data.reason;
     body.appendChild(reason);
+    if (terminalMoment) {
+      var play = document.createElement('section'); play.className = 'res-last-play';
+      var title = document.createElement('strong'); title.textContent = terminalMoment.title;
+      var line = document.createElement('p'); line.textContent = terminalMoment.detail;
+      play.append(title, line);
+      if (terminalMoment.changes.length) {
+        var delta = document.createElement('small');
+        delta.textContent = terminalMoment.changes.map(function(c) {
+          return c.label + ' ' + c.before + ' → ' + c.after;
+        }).join(' ／ ');
+        play.appendChild(delta);
+      }
+      body.appendChild(play);
+    }
 
     if (data.tieNote) {
       var tie = document.createElement('p');
@@ -2394,6 +2430,9 @@
       : (energyNow < costN
         ? '<div class="dpred ng">発言力 ' + energyNow + '（あと ' + (costN - energyNow) + ' 必要）</div>'
         : '<div class="dpred">発言力 ' + energyNow + ' → ' + (energyNow - costN) + '</div>');
+    if (check.ok && MegabankRules.wipesEveryone(game, def)) {
+      reasonHtml += '<div class="dreason" data-collapse-risk>この札で信用が0になり、全派閥が敗北します。復旧しても回避できません。</div>';
+    }
     var targeted = MegabankRules.needsTarget(def);
     var playButtons = targeted
       ? game.opponentsOf(p).map(function (o) {
@@ -2426,6 +2465,7 @@
         var r = game.playCard('A', instance.uid, { targetPlayerId: targetId });
         if (r.ok) {
           appendLogEntries(game.state.log.slice(prevLogLen), targetId, before);
+          settleMoment(before, 'A', def.name);
           Motion.pulseStage(false);
           Sound.play(def.id === 'B10' ? 'playUR' : 'play');
           if (!prevOver && game.state.over) playEndSound();
@@ -2492,6 +2532,7 @@
       var r = game.playCard(id, choice.uid, { targetPlayerId: targetId });
       if (r.ok) {
         appendLogEntries(game.state.log.slice(prevLogLen), targetId, before);
+        settleMoment(before, id, game.cardDefs[choice.defId].name);
         Motion.pulseStage(false);
         Sound.play(choice.defId === 'B10' ? 'playUR' : 'play');
         if (!prevOver && game.state.over) playEndSound();
@@ -2506,6 +2547,7 @@
     var snap = captureSnapshot();
     game.advancePhase();
     processStepAfterAdvance(snap, false);
+    settleMoment(snap.values, null, null);
   }
 
   function endTurn() {
@@ -2536,6 +2578,8 @@
 
   function newGame() {
     gameGen += 1;
+    feedback.clear();
+    terminalMoment = null;
     var resModal = document.getElementById('result-modal');
     if (resModal && resModal.open) resModal.close();
     var logModal = document.getElementById('log-modal');
