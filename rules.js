@@ -105,6 +105,22 @@ function wipesEveryone(game, def) {
   return change < 0 && game.state.shared.resources.credit + change <= 0;
 }
 
+// True when this recovery would end the incident right now and hand the win to
+// a rival. While credit and rounds allow, a CPU faction does not finish the job
+// for someone else (at low credit or near the deadline it still does).
+function finishesForRival(game, p, instance) {
+  const def = game.cardDefs[instance.defId];
+  if (!def || !(def.effects || []).some(function (e) { return e.handler === 'recover'; })) return false;
+  if (game.state.shared.resources.credit <= 3 || game.state.turn >= game.rules.config.rounds - 1) return false;
+  const outlook = typeof module !== 'undefined' && module.exports ? require('./outlook.js') : global.MegabankOutlook;
+  const engine = typeof module !== 'undefined' && module.exports ? require('./engine/engine.js') : global.CardBattleEngine;
+  if (!outlook || !engine) return false;
+  const rivals = game.opponentsOf(p).slice().sort(function (a, b) { return scoreOf(b) - scoreOf(a); });
+  const target = needsTarget(def) && rivals.length ? rivals[0].id : undefined;
+  const winner = outlook.preview(engine, { buildRules: buildRules, scoreOf: scoreOf }, game, p, instance, target).winner;
+  return !!winner && winner !== 'all-lose' && winner !== p.id;
+}
+
 // The game as the CPU should see it: cards that would wipe everyone are not
 // playable. Humans still can play them; only CPU choices go through this view.
 function stamp(game, p, card, title, detail) {
@@ -124,7 +140,9 @@ function cpuView(game) {
     canPlay: function (player, instance) {
       const def = game.cardDefs[instance.defId];
       if (def && wipesEveryone(game, def)) return { ok: false, reason: 'would lose for everyone' };
-      return game.canPlay(player, instance);
+      const usable = game.canPlay(player, instance);
+      if (usable.ok && finishesForRival(game, player, instance)) return { ok: false, reason: 'would hand the win to a rival' };
+      return usable;
     },
   });
 }

@@ -56,3 +56,14 @@ test('preview reads neither hidden hands nor decks',()=>{
  for(const x of g.state.players) for(const zone of (x===p?['deck']:['deck','hand']))Object.defineProperty(x.zones,zone,{get(){throw Error('hidden zone');}});
  assert.ok(Outlook.preview(Engine,Rules,g,p,c,'B').changes.length);
 });
+test('a CPU faction does not finish the incident for a rival while credit and rounds allow',()=>{
+ const setup=(credit,contrib)=>{const g=fresh(),p=g.currentPlayer();p.zones.hand=[];g.giveCard(p.id,'A2','hand');
+  g.setResource(p,'energy',10);g.setResource(p,'severity',1);g.setResource(p,'credit',credit);g.setResource(p,'contrib',contrib);
+  g.setResource(g.playerById('B'),'contrib',20);return [g,p,p.zones.hand[0]];};
+ let [g,p,c]=setup(10,0);
+ assert.equal(g.canPlay(p,c).ok,true,'the rule itself still allows it');
+ assert.equal(Rules.cpuView(g).canPlay(p,c).ok,false,'B would win, so hold');
+ [g,p,c]=setup(3,0);assert.equal(Rules.cpuView(g).canPlay(p,c).ok,true,'credit is low: end it anyway');
+ [g,p,c]=setup(10,40);assert.equal(Rules.cpuView(g).canPlay(p,c).ok,true,'finishing its own win');
+ [g,p,c]=setup(10,0);g.state.turn=11;assert.equal(Rules.cpuView(g).canPlay(p,c).ok,true,'deadline is close');
+});

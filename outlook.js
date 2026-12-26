@@ -41,7 +41,7 @@
     else if(target && copy.playerById(target).resources.resp>live.playerById(target).resources.resp &&
         st.players.find(x=>x.id===target).zones.field.some(c=>c.defId==='B8'))
       notes.push('対象に《議事録の修正》あり。手番の精算時に責任増を取り消す見込み。');
-    return {changes,notes,energyAfter:copy.playerById(p.id).resources.energy};
+    return {changes,notes,energyAfter:copy.playerById(p.id).resources.energy,winner:st.over?st.winner:null};
   }
   const api={preview}; if(typeof module==='object'&&module.exports)module.exports=api;else root.MegabankOutlook=api;
 })(typeof globalThis==='undefined'?this:globalThis);
