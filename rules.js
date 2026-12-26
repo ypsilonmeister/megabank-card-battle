@@ -119,6 +119,36 @@ function cpuView(game) {
 
 // B8: cancels the first responsibility increase after it was fielded.
 // b8Mark is the level to restore; it follows responsibility downwards.
+// A full hand is not refilled by end-turn drawing. Refile one document at
+// the opening of a turn: discard first, pay one speech point, then draw blind.
+function canRefile(game, p) {
+  return !!p && game.state.turn > 0 && !game.state.over && game.currentPlayer() === p &&
+    p.zones.hand.length === 5 && p.zones.deck.length > 0 && p.resources.energy >= 1 &&
+    !p.resources.refiled && game.state.activity[p.id].played === 0;
+}
+function refile(game, id, uid) {
+  const p = game.playerById(id);
+  if (!canRefile(game, p)) return false;
+  const i = p.zones.hand.findIndex(c => c.uid === uid);
+  if (i < 0) return false;
+  p.zones.discard.push(p.zones.hand.splice(i, 1)[0]);
+  game.setResource(p, 'refiled', 1);
+  game.addResource(p, 'energy', -1);
+  game.drawCards(p, 1);
+  game.state.log.push({type: 'refile', player: id, turn: game.state.turn});
+  return true;
+}
+function cpuRefile(game, p) {
+  if (!canRefile(game, p)) return false;
+  // No peek at the next card. Keep recovery cards; cycle a gated B3 only
+  // when no recovery in hand can unlock it, or cycle an entirely blocked hand.
+  const hand = p.zones.hand;
+  if (hand.some(c => game.cardDefs[c.defId].effects.some(e => e.handler === 'recover'))) return false;
+  const chosen = hand.find(c => c.defId === 'B3' && p.resources.reduced < 1) ||
+    (hand.every(c => !cpuView(game).canPlay(p,c).ok) ? hand[0] : null);
+  return chosen ? refile(game,p.id,chosen.uid) : false;
+}
+
 function settleShields(game) {
   game.state.players.forEach(function (p) {
     const i = p.zones.field.findIndex(function (c) { return c.defId === 'B8'; });
@@ -193,6 +223,7 @@ function buildRules(deckIds, eventIds, tune) {
       { id: 'energy', scope: 'player', initial: 0, min: 0, max: 99 },
       { id: 'energyAdj', scope: 'player', initial: 0, min: -99, max: 99 },
       { id: 'reduced', scope: 'player', initial: 0, min: 0, max: 99 },
+      { id: 'refiled', scope: 'player', initial: 0, min: 0, max: 1 },
       { id: 'b8Mark', scope: 'player', initial: -1, min: -1, max: 99 },
     ],
     playerZones: ['deck', 'hand', 'field', 'discard'],
@@ -266,6 +297,7 @@ function buildRules(deckIds, eventIds, tune) {
     hooks: {
       onPhaseEnter: function (game, phase) {
         const p = game.currentPlayer();
+        game.setResource(p, 'refiled', 0);
         if (game.state.currentPlayerIndex === 0) disasterStep(game, cfg);
         if (game.state.over) return;
         settleShields(game);
@@ -330,6 +362,7 @@ const cpuProfiles = {
 
 const exported = {
   buildRules: buildRules, cpuProfiles: cpuProfiles, scoreOf: scoreOf,
+  canRefile, refile, cpuRefile,
   CONFIG: CONFIG, needsTarget: needsTarget, pickTarget: pickTarget,
   wipesEveryone: wipesEveryone, cpuView: cpuView,
 };

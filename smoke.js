@@ -16,6 +16,7 @@ function playOne(seed) {
   let steps = 0;
   while (!game.state.over && steps++ < 2000) {
     const player = game.currentPlayer();
+    Rules.cpuRefile(game, player);
     let guard = 20;
     while (guard-- > 0 && !game.state.over) {
       const profile = Rules.cpuProfiles[player.id] || Rules.cpuProfiles.B;

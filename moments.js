@@ -46,7 +46,7 @@
     const old=leader(before), now=leader(after);
     if(old && now && old!==now) {
       change(old,'score',side(old)+'得点');change(now,'score',side(now)+'得点');
-      return msg('単独首位が'+side(old)+'から'+side(now)+'へ',source+'の後、'+side(now)+'が'+(val(after,now,'score')-Math.max(...ids.filter(id=>id!==now).map(id=>val(after,id,'score'))))+'点リード。',now==='A'?'good':old==='A'?'bad':'neutral');
+      return msg('単独首位が'+side(old)+'から'+side(now)+'へ',(cause.reason || source)+'の後、'+side(now)+'が'+(val(after,now,'score')-Math.max(...ids.filter(id=>id!==now).map(id=>val(after,id,'score'))))+'点リード。',now==='A'?'good':old==='A'?'bad':'neutral');
     }
     return null;
   }

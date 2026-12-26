@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>メガバンク障害対応カードバトル</title>
 <link rel="stylesheet" href="engine/feedback.css">
+<link rel="stylesheet" href="engine/readout.css">
 <style>
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -968,6 +969,20 @@
   @media (max-width: 400px) {
     .panel .ptitle { display: none; }
   }
+
+  /* The wire owns this space; announcements never cover gauges or cards. */
+  #stage:has(.cb-feedback:not([hidden])) #stage-body { display: none; }
+  #feedback-wire { width: 100%; text-align: left; }
+  #feedback-wire .cb-feedback__detail { font-size:.74rem; }
+  .hand-counter { font-size:11px; color:#ead79b; margin:2px 0; }
+  .zoom-side .cb-readout { padding:3px 0; }
+  .drow { flex-wrap:wrap; }
+  #detail .refile { color:#f6f1e3; background:#283c49; border:1px solid #7aa0aa; padding:7px 10px; border-radius:8px; }
+  .target-preview { display:flex; align-items:center; flex-wrap:wrap; gap:3px; }
+  .target-preview > strong {font-size:11px; color:#e4cd8e;}
+  .fields:has(.cb-readout) {flex-wrap:wrap; overflow:visible; }
+  .fields .cb-readout { --cb-readout-size:.7rem; }
+  .res-ledger { margin:0; padding:3px 8px; color:#ffdd9f; border-left:2px solid currentColor; font-size:12px; }
 </style>
 </head>
 <body>
@@ -990,6 +1005,7 @@
   </div>
   <div id="battlebar">
     <div id="stage">
+      <div id="feedback-wire"></div>
       <div id="stage-body"><div class="head">障害発生。対応を開始してください。</div><div class="latest"></div></div>
       <div id="fx-layer"></div>
     </div>
@@ -1015,6 +1031,7 @@
   <ul class="rules-list">
     <li>手番の順はラウンドごとに入れ替わる（A→B→C、次はB→C→A、C→A→B）。ラウンドの最初に障害度が<span data-rule="growth"></span>増え、障害イベントが1件起きる。</li>
     <li>発言力の範囲で札を使う。発言力は毎ターン回復し、上限はラウンドごとに+1（最大10）。</li>
+    <li>手札は手番終了時に5枚まで補充。満杯なら補充なし。手番の最初、手札5枚・山札ありなら、各派は一度だけ発言力1で選んだ札を捨て、山札から1枚引ける（再稟議）。</li>
     <li>障害度が0になると収束。<b>貢献＋影響力−責任×2</b> が最も高い派閥の勝ち。</li>
     <li>信用が0になると全員敗北（収束と同時でも敗北）。</li>
     <li><span data-rule="rounds"></span>ラウンドが終わって未収束の場合：障害度6以下は同じ得点で勝敗。7〜8は暫定稼働があるときだけ勝敗がつき、なければ全員敗北。9以上は全員敗北。</li>
@@ -1046,6 +1063,8 @@
 <script src="engine/engine.js"></script>
 <script src="engine/cpu.js"></script>
 <script src="engine/feedback.js"></script>
+<script src="engine/readout.js"></script>
+<script src="outlook.js"></script>
 <script src="moments.js"></script>
 <script src="cards.js"></script>
 <script src="rules.js"></script>
@@ -1585,11 +1604,15 @@
   var lastMetrics = null;
   var resultShown = false;
   var gameGen = 0;
-  var feedback = CardBattleFeedback.create({ motion: function () { return Motion.getMode()==='normal'; } });
+  var feedback = CardBattleFeedback.create({ host: document.getElementById('feedback-wire'), motion: function () { return Motion.getMode()==='normal'; } });
   var terminalMoment = null;
-  function settleMoment(before, actor, card) {
+  var terminalReasons = [];
+  CardBattleReadout.preload(Object.values(PORTRAITS).concat(Object.values(MegabankCards.buildCards()).map(function(def) {
+    return 'assets/' + (def.type === 'D' ? 'events' : 'cards') + '/' + def.id + '.webp';
+  })));
+  function settleMoment(before, actor, card, reason) {
     var moment = MegabankMoments.describe(before, captureMetrics(), {
-      actor: actor, card: card, winner: game.state.over ? game.state.winner : null
+      actor: actor, card: card, reason: reason, winner: game.state.over ? game.state.winner : null
     });
     if (!moment) return;
     if (uiLog.length) uiLog[uiLog.length - 1].moment = moment.title;
@@ -1708,7 +1731,7 @@
     var who = g.player ? NAMES[g.player] : '';
     switch (g.cause) {
       case 'growth': return '🔺 ラウンド開始：障害度の自然増加';
-      case 'lead': return '📌 主担当への責任集中（' + who + '）';
+      case 'lead': return '📌 主担当への責任集中：このラウンドで復旧量が最多かつ4以上（' + who + '）';
       case 'journalist': return '📰 記者対応なし';
       case 'B1': return '🏷️ 《旧行の面子》（' + who + '）';
       case 'B8': return '📝 《議事録の修正》が責任の増加を取り消し（' + who + '）';
@@ -1722,7 +1745,7 @@
   // 手番の外で起きた変化を1件のログにする。minor は中央欄の見出しにしない。
   function pushCauseEntry(g) {
     var label = causeText(g);
-    uiLog.push({ ev: false, kind: 'change', minor: true, round: g.turn, head: label, text: label, changes: g.text });
+    uiLog.push({ ev: false, kind: 'change', minor: g.cause !== 'lead' && g.cause !== 'B8', round: g.turn, head: label, text: label, changes: g.text });
   }
 
   function logText() {
@@ -1798,6 +1821,14 @@
     var prePhase = phaseIdx === -1 ? newLogs : newLogs.slice(0, phaseIdx);
     var postPhase = phaseIdx === -1 ? [] : newLogs.slice(phaseIdx);
     var groups = groupByCause(snap.values, newLogs);
+    // Only attribute a change of leader to a single source when the ledger
+    // actually contains just one score-changing cause across this phase.
+    var scoringGroups = groups.filter(function(g){ return g.text.indexOf('得点 ') >= 0; });
+    if (scoringGroups.length === 1 && scoringGroups[0].cause === 'lead') {
+      snap.scoreReason = scoringGroups[0].player+'派へのラウンド主担当責任+1（復旧量が最多かつ4以上）';
+    }
+    if (game.state.over) terminalReasons = groups.filter(function(g){ return !g.post; })
+      .map(function(g){ return causeText(g)+' ／ '+g.text; });
     var newRound = game.state.turn;
     // 原因が一致する増減の文章を取り出す（取り出した分は二重に出さない）
     function takeChanges(cause, player) {
@@ -2138,11 +2169,9 @@
       var fd = game.cardDefs[c.defId];
       return '<span class="fcard t' + fd.type + '"><span class="fcard-art" style="background-image:url(assets/cards/' + fd.id + '.webp)">' + escapeHtml(GLYPH[fd.id] || '札') + '</span><span class="fcard-name">《' + escapeHtml(fd.name) + '》</span></span>';
     }).join('');
-    var pBadges = buildPlayerBadges(p).map(function (b) {
-      return '<span class="sbadge ' + b.cls + '">' + escapeHtml(b.text) + '</span>';
-    }).join('');
-    var chips = fieldChips + pBadges;
-    if (!chips) chips = '<span class="fchip empty">場は空</span>';
+    var badges = buildPlayerBadges(p);
+    var chips = fieldChips;
+    if (!chips && !badges.length) chips = '<span class="fchip empty">場は空</span>';
     var pips = p.resources.energy > 7 ? '●×' + p.resources.energy : Array(p.resources.energy + 1).join('●');
     var line = lineFor(id);
 
@@ -2182,11 +2211,26 @@
     var fieldsEl = document.createElement('div');
     fieldsEl.className = 'fields';
     fieldsEl.innerHTML = chips;
+    var exposure=document.createElement('div');
+    var effects=badges.map(function(b){return {label:b.text,tone:b.cls==='warn'?'warning':'good'};});
+    var shields=p.zones.field.filter(function(c){return c.defId==='B8';}).length;
+    if(shields) {
+      var pending=p.resources.b8Mark>=0 && p.resources.resp>p.resources.b8Mark;
+      effects.unshift({label:'議事録・'+(pending?'取消待ち':'待機')+' '+shields+'枚',detail:pending?'精算時に責任増を取り消す':'次の責任増を精算時に取消',tone:'good'});
+    }
+    CardBattleReadout.render(exposure,{effects:effects});
+    fieldsEl.prepend(exposure);
     el.appendChild(fieldsEl);
 
     if (id === 'A') {
       var hand = document.createElement('div');
       hand.id = 'my-hand';
+      var hint=document.createElement('div'); hint.className='hand-counter';
+      var need=Math.min(5-p.zones.hand.length,p.zones.deck.length);
+      hint.textContent='手札 '+p.zones.hand.length+'/5 ・ 山札 '+p.zones.deck.length+' ・ '+
+        (!p.zones.deck.length?'山札なし':need?'手番終了で '+need+'枚補充':'満杯のため補充なし')+
+        (MegabankRules.canRefile(game,p)?' ／ 札を選んで再稟議可（発言力1）':'');
+      el.appendChild(hint);
       p.zones.hand.forEach(function (c) {
         var def = game.cardDefs[c.defId];
         var costN = def.cost ? def.cost.amount : 0;
@@ -2200,7 +2244,7 @@
         card.className = 'card t' + def.type + (def.id === 'B10' ? ' ur' : '') + (!playable ? ' unplayable' : '') + (selectedUid === c.uid ? ' selected' : '');
         card.innerHTML = '<span class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span>' +
           '<span class="cost">' + costN + '</span></span>' +
-          '<span class="card-title">《' + escapeHtml(def.name) + '》</span>' +
+          '<span class="card-title cb-card-title">《' + escapeHtml(def.name) + '》</span>' +
           '<span class="card-art"><img src="assets/cards/' + def.id + '.webp" alt="" onerror="this.style.display=\'none\'"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></span>' +
           '<span class="card-text">' + escapeHtml(TEXT[def.id] || '') + '</span>' +
           '<span class="card-flavor">' + escapeHtml(FLAVOR[def.id] || '') + '</span>';
@@ -2330,6 +2374,9 @@
       body.appendChild(play);
     }
 
+    terminalReasons.forEach(function(note) {
+      var row=document.createElement('p'); row.className='res-ledger'; row.textContent=note; body.appendChild(row);
+    });
     if (data.tieNote) {
       var tie = document.createElement('p');
       tie.className = 'res-tie';
@@ -2397,7 +2444,7 @@
     if (def.cost && p.resources.energy < def.cost.amount) {
       return '発言力不足（必要 ' + def.cost.amount + '／現在 ' + p.resources.energy + '）';
     }
-    if (def.id === 'B3') return 'このラウンドで自分が障害度を下げていないため発動不可';
+    if (def.id === 'B3') return '今ラウンドの自派の実復旧が0／必要1。復旧札でも障害度を実際に1以上下げるまで発動不可';
     if (def.id === 'A4') return 'ベンダー連絡不通のため発動不可';
     return '発動条件を満たしていません';
   }
@@ -2442,14 +2489,35 @@
       : '<button type="button" class="play d-play"' + (check.ok ? '' : ' disabled') + '>発動</button>';
     d.innerHTML = '<div class="zoom-card card t' + def.type + (def.id === 'B10' ? ' ur' : '') + '">' +
       '<div class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span><span class="cost">' + costN + '</span></div>' +
-      '<div class="card-title">《' + escapeHtml(def.name) + '》</div>' +
+      '<div class="card-title cb-card-title">《' + escapeHtml(def.name) + '》</div>' +
       '<div class="card-art"><img src="assets/cards/' + def.id + '.webp" alt="" onerror="this.style.display=\'none\'"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
       '<p class="card-text" id="detail-description">' + escapeHtml(TEXT[def.id] || '') + '</p>' +
       '<p class="card-flavor">「' + escapeHtml(FLAVOR[def.id] || '') + '」</p></div>' +
       '<div class="zoom-side">' + predHtml + reasonHtml +
       (targeted && check.ok ? '<div class="dpick">どちらに使う？</div>' : '') +
-      '<div class="drow">' + playButtons +
+      '<div id="card-outlook"></div><div class="drow">' + playButtons +
+      (MegabankRules.canRefile(game,p)?'<button type="button" class="refile" id="d-refile">捨てて1枚引く（発言力1）</button>':'') +
       '<button type="button" class="close" id="d-close">閉じる</button></div></div>';
+    if (check.ok) {
+      var previewEl=d.querySelector('#card-outlook');
+      (targeted?game.opponentsOf(p).map(function(o){return o.id;}):[null]).forEach(function(id){
+        var prediction=MegabankOutlook.preview(CardBattleEngine,MegabankRules,game,p,instance,id);
+        if (prediction.energyAfter !== energyNow-costN) {
+          d.querySelector('.dpred').textContent='発言力 '+energyNow+' → '+prediction.energyAfter+'（コスト'+costN+'を支払った後の効果込み）';
+        }
+        if(!prediction.changes.length && !prediction.notes.length) return;
+        var box=document.createElement('div'); box.className='target-preview';
+        var title=document.createElement('strong'); title.textContent=id?id+'派を対象にした場合':'発動直後';
+        var detail=document.createElement('div'); CardBattleReadout.render(detail,prediction);
+        box.append(title,detail); previewEl.appendChild(box);
+      });
+    }
+    var refile=d.querySelector('#d-refile');
+    if(refile) refile.addEventListener('click',function(){
+      if(!MegabankRules.refile(game,'A',instance.uid)) return;
+      logRefile('A'); selectedUid=null; closeDetail(); render();
+      var next=document.querySelector('#my-hand .card:last-child'); if(next)next.focus();
+    });
     d.className = 'open';
     d.setAttribute('aria-label', def.name + 'の詳細');
     d.querySelectorAll('.d-play').forEach(function (btn) {
@@ -2519,7 +2587,14 @@
     d.innerHTML = '';
   }
 
+  function logRefile(id) {
+    var p=game.playerById(id);
+    var label=id+'派が再稟議：手札1枚を捨て1枚補充';
+    uiLog.push({round:game.state.turn,kind:'change',text:label,head:label,
+      changes:CardBattleReadout.formatChange({reason:'再稟議の費用',label:id+'派の発言力',before:p.resources.energy+1,after:p.resources.energy})});
+  }
   function cpuTurn(id, gen, done) {
+    if(MegabankRules.cpuRefile(game,game.playerById(id))) logRefile(id);
     var count = 0;
     function step() {
       if (gen !== gameGen || game.state.over || count++ >= 12) { done(); return; }
@@ -2547,7 +2622,9 @@
     var snap = captureSnapshot();
     game.advancePhase();
     processStepAfterAdvance(snap, false);
-    settleMoment(snap.values, null, null);
+    settleMoment(snap.values, null, null, snap.scoreReason);
+    if (terminalMoment && terminalReasons.length)
+      terminalMoment.detail='ラウンド末の精算で決着。得点の動いた理由は下の内訳を確認。';
   }
 
   function endTurn() {
@@ -2579,7 +2656,7 @@
   function newGame() {
     gameGen += 1;
     feedback.clear();
-    terminalMoment = null;
+    terminalMoment = null; terminalReasons = [];
     var resModal = document.getElementById('result-modal');
     if (resModal && resModal.open) resModal.close();
     var logModal = document.getElementById('log-modal');
