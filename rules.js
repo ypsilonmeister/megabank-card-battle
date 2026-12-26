@@ -267,6 +267,11 @@ function buildRules(deckIds, eventIds, tune) {
         const p = ctx.actor;
         settleShields(game); // the game may end on this recovery
         const cash=effect.cashProvisional && game.getResource(p,'provisional')>0;
+        // Do not announce a combo if the unpaid base would reach the same floor.
+        const baseBeforeHalving=(effect.amount||0)-game.getResource(p,'recPenalty')-
+          (p.states.some(s=>s.id==='recoveryMinus')?1:0);
+        const baseActual=Math.min(game.getResource(p,'severity'),Math.max(0,
+          p.states.some(s=>s.id==='halveRecovery') ? Math.floor(baseBeforeHalving/2) : baseBeforeHalving));
         let amount = (effect.amount || 0) + (cash ? 2 : 0);
         if(cash) game.setResource(p,'provisional',0);
         amount -= game.getResource(p, 'recPenalty');
@@ -282,7 +287,7 @@ function buildRules(deckIds, eventIds, tune) {
         if (actual > 0) {
           game.addResource(p, 'severity', -actual);
           game.addResource(p, 'reduced', actual);
-          if(cash) stamp(game,p,'A9','仮設から本復旧へ','暫定稼働を解除し、障害を実際に'+actual+'復旧。');
+          if(cash && actual>baseActual) stamp(game,p,'A9','仮設から本復旧へ','暫定稼働を解除し、障害を実際に'+actual+'復旧。');
           if(effect.rescueDesk && game.getResource(p,'credit')<=4 && !game.getResource(p,'provisional')) {
             game.setResource(p,'provisional',1);
             stamp(game,p,'A10','窓口を再開','信用4以下で実復旧。暫定稼働を確保。');

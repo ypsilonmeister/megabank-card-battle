@@ -21,6 +21,10 @@ test('A9 spends the shared fallback even when the recovery becomes zero; no fake
  }
  const {g,p,play,marks}=fresh();g.setResource(p,'provisional',1);g.setResource(p,'recPenalty',1);p.states.push({id:'halveRecovery'},{id:'recoveryMinus'});play('A9');assert.deepEqual(marks(),[]);assert.equal(g.state.shared.resources.provisional,0);
 });
+test('spending the fallback on final severity 1 is no combo if base recovery alone would suffice',()=>{
+ const {g,p,play,marks}=fresh();g.setResource(p,'provisional',1);g.setResource(p,'severity',1);play('A9');
+ assert.equal(g.state.shared.resources.provisional,0);assert.equal(g.state.shared.resources.severity,0);assert.deepEqual(marks(),[]);
+});
 test('A10 emergency window is conditional on credit, actual recovery and not already insured',()=>{
  for(const [cr,pen,floor,existing,expected] of [[4,0,false,0,1],[5,0,false,0,0],[2,1,true,0,0],[4,0,false,1,1]]){
   const {g,p,play,marks}=fresh();g.setResource(p,'credit',cr);g.setResource(p,'provisional',existing);g.setResource(p,'recPenalty',pen);

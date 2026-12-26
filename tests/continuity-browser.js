@@ -19,13 +19,20 @@ const {chromium}=require('playwright'), assert=require('node:assert/strict'),pat
   let j=ls.findIndex(x=>x.includes('全面再起動')&&credit<=2||x.includes('当部門の所管外')&&credit<=1);
   if(j<0)j=ls.findIndex(x=>x.includes('旧行システムの迂回'));if(j<0)j=0;
   await hand.nth(j).click();await p.locator('#detail .d-play:not(:disabled)').first().click();
-  const cue=p.locator('#moment-wire .cb-moment:not([hidden])');
-  if(await cue.count() && !await p.locator('#result-modal').evaluate(e=>e.open)){
-   const kind=await cue.getAttribute('data-kind');sightings.add(kind);if(width===360)assert.equal(await cue.getAttribute('data-motion'),'false');
-   if(kind==='combo'){
-    const title=await cue.locator('.cb-moment__title').innerText();assert((await p.locator('#log').innerText()).includes(title.split(' × ')[0]));
-    assert.equal(await p.locator('#feedback-wire .cb-feedback:not([hidden])').count(),0);
-    const overlap=await cue.evaluate(el=>{const a=el.getBoundingClientRect();return ['#shared','#my-hand','#end-turn'].filter(sel=>{const c=document.querySelector(sel).getBoundingClientRect();return c.width>0&&c.height>0&&a.x+a.width>c.x+1&&c.x+c.width>a.x+1&&a.y+a.height>c.y+1&&c.y+c.height>a.y+1;});});assert.deepEqual(overlap,[]);
+  // Capture the short-lived cue and its geometry atomically: the 3.6s expiry
+  // can legitimately fall between two independent Playwright locator queries.
+  const cue=await p.evaluate(()=>{
+    const el=document.querySelector('#moment-wire .cb-moment:not([hidden])');
+    if(!el || document.querySelector('#result-modal').open)return null;
+    const a=el.getBoundingClientRect(), title=el.querySelector('.cb-moment__title').textContent;
+    return {kind:el.dataset.kind,motion:el.dataset.motion,title,logged:document.querySelector('#log').textContent.includes(title.split(' × ')[0]),
+      feedback:!!document.querySelector('#feedback-wire .cb-feedback:not([hidden])'),
+      overlap:['#shared','#my-hand','#end-turn'].filter(sel=>{const c=document.querySelector(sel).getBoundingClientRect();return c.width>0&&c.height>0&&a.x+a.width>c.x+1&&c.x+c.width>a.x+1&&a.y+a.height>c.y+1&&c.y+c.height>a.y+1;})};
+  });
+  if(cue){
+   sightings.add(cue.kind);if(width===360)assert.equal(cue.motion,'false');
+   if(cue.kind==='combo'){
+    assert(cue.logged,cue.title);assert.equal(cue.feedback,false);assert.deepEqual(cue.overlap,[]);
     if(process.env.BANK_PACK_SHOT&&width===360)await p.screenshot({path:process.env.BANK_PACK_SHOT});
    }
   }
