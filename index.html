@@ -526,6 +526,9 @@
   .card:active { transform: translateY(1px); }
   .card.selected { outline: 3px solid #ffd75e; }
   .card.unplayable { opacity: .45; }
+  #my-hand button.card { font-family: inherit; white-space: normal; }
+  #my-hand .card:focus-visible { outline: 3px solid #2466a7; outline-offset: -3px; }
+  #my-hand .card:disabled:not(.unplayable) { opacity: 1; }
 
   /* Controls */
   .controls {
@@ -1000,7 +1003,7 @@
 </div>
 
 <div id="flash"></div>
-<div id="detail"></div>
+<div id="detail" role="dialog" aria-label="カード詳細" aria-describedby="detail-description"></div>
 
 <dialog id="rules-modal" closedby="any" aria-labelledby="rules-title">
   <h1 id="rules-title">ルール</h1>
@@ -2166,15 +2169,20 @@
         var def = game.cardDefs[c.defId];
         var costN = def.cost ? def.cost.amount : 0;
         var playable = game.canPlay(p, c).ok;
-        var card = document.createElement('div');
+        var card = document.createElement('button');
+        card.type = 'button';
+        card.disabled = busy || game.state.over || game.currentPlayer().id !== 'A';
+        card.setAttribute('aria-controls', 'detail');
+        card.setAttribute('aria-expanded', String(selectedUid === c.uid));
+        card.setAttribute('aria-label', def.name + '、発言力 ' + costN + (playable ? '' : '、現在は発動不可'));
         card.className = 'card t' + def.type + (def.id === 'B10' ? ' ur' : '') + (!playable ? ' unplayable' : '') + (selectedUid === c.uid ? ' selected' : '');
-        card.innerHTML = '<div class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span>' +
-          '<span class="cost">' + costN + '</span></div>' +
-          '<div class="card-title">《' + escapeHtml(def.name) + '》</div>' +
-          '<div class="card-art"><img src="assets/cards/' + def.id + '.webp" alt="" onerror="this.style.display=\'none\'"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
-          '<p class="card-text">' + escapeHtml(TEXT[def.id] || '') + '</p>' +
-          '<p class="card-flavor">' + escapeHtml(FLAVOR[def.id] || '') + '</p>';
-        card.addEventListener('click', function () { selectCard(c); });
+        card.innerHTML = '<span class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span>' +
+          '<span class="cost">' + costN + '</span></span>' +
+          '<span class="card-title">《' + escapeHtml(def.name) + '》</span>' +
+          '<span class="card-art"><img src="assets/cards/' + def.id + '.webp" alt="" onerror="this.style.display=\'none\'"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></span>' +
+          '<span class="card-text">' + escapeHtml(TEXT[def.id] || '') + '</span>' +
+          '<span class="card-flavor">' + escapeHtml(FLAVOR[def.id] || '') + '</span>';
+        card.addEventListener('click', function () { selectCard(c, card); });
         hand.appendChild(card);
       });
       el.appendChild(hand);
@@ -2358,9 +2366,22 @@
     return '発動条件を満たしていません';
   }
 
-  function selectCard(instance) {
+  function markSelected(button) {
+    var previous = document.querySelector('#my-hand .card.selected');
+    if (previous) {
+      previous.classList.remove('selected');
+      previous.setAttribute('aria-expanded', 'false');
+    }
+    if (button) {
+      button.classList.add('selected');
+      button.setAttribute('aria-expanded', 'true');
+    }
+  }
+
+  function selectCard(instance, sourceButton) {
     if (busy || game.state.over || game.currentPlayer().id !== 'A') return;
     selectedUid = instance.uid;
+    markSelected(sourceButton);
     var p = game.playerById('A');
     var def = game.cardDefs[instance.defId];
     var check = game.canPlay(p, instance);
@@ -2384,19 +2405,24 @@
       '<div class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span><span class="cost">' + costN + '</span></div>' +
       '<div class="card-title">《' + escapeHtml(def.name) + '》</div>' +
       '<div class="card-art"><img src="assets/cards/' + def.id + '.webp" alt="" onerror="this.style.display=\'none\'"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
-      '<p class="card-text">' + escapeHtml(TEXT[def.id] || '') + '</p>' +
+      '<p class="card-text" id="detail-description">' + escapeHtml(TEXT[def.id] || '') + '</p>' +
       '<p class="card-flavor">「' + escapeHtml(FLAVOR[def.id] || '') + '」</p></div>' +
       '<div class="zoom-side">' + predHtml + reasonHtml +
       (targeted && check.ok ? '<div class="dpick">どちらに使う？</div>' : '') +
       '<div class="drow">' + playButtons +
       '<button type="button" class="close" id="d-close">閉じる</button></div></div>';
     d.className = 'open';
+    d.setAttribute('aria-label', def.name + 'の詳細');
     d.querySelectorAll('.d-play').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var prevLogLen = game.state.log.length;
         var prevOver = game.state.over;
         var before = captureMetrics();
         var targetId = btn.getAttribute('data-target') || undefined;
+        var hand = sourceButton.parentNode;
+        var pos = Array.prototype.indexOf.call(hand.children, sourceButton);
+        var offset = hand.scrollLeft;
+        var usingKeyboard = btn.matches(':focus-visible');
         var r = game.playCard('A', instance.uid, { targetPlayerId: targetId });
         if (r.ok) {
           appendLogEntries(game.state.log.slice(prevLogLen), targetId, before);
@@ -2406,15 +2432,25 @@
           closeDetail();
           selectedUid = null;
           render();
+          if (!game.state.over) {
+            var newHand = document.getElementById('my-hand');
+            newHand.scrollLeft = offset;
+            if (usingKeyboard) {
+              var next = newHand.children[Math.min(pos, newHand.children.length - 1)];
+              (next || document.getElementById('end-turn')).focus();
+            }
+          }
         }
       });
     });
     document.getElementById('d-close').addEventListener('click', function () {
       selectedUid = null;
+      markSelected(null);
       closeDetail();
-      render();
+      sourceButton.focus({ preventScroll: true });
     });
-    render();
+    placeDetail();
+    (d.querySelector('.d-play:not(:disabled)') || document.getElementById('d-close')).focus({ preventScroll: true });
   }
 
   // カード詳細は下部ボタンの下に空きがあればそこへ、なければ手札の上端より上に置く。
@@ -2564,6 +2600,12 @@
   setupDialogs();
 
   window.addEventListener('resize', placeDetail);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && selectedUid && !document.querySelector('dialog[open]')) {
+      e.preventDefault();
+      document.getElementById('d-close').click();
+    }
+  });
   document.getElementById('end-turn').addEventListener('click', endTurn);
   document.getElementById('restart').addEventListener('click', newGame);
   document.getElementById('log-btn').addEventListener('click', openLogModal);
