@@ -119,6 +119,7 @@ function playOne(seed, policy, tune, deck) {
   let steps = 0, leader = null, leadChanges = 0;
   while (!game.state.over && steps++ < 2000) {
     const p = game.currentPlayer();
+    if (Rules.cpuRefile && (p.id !== 'A' || policy === 'cpu')) Rules.cpuRefile(game,p);
     let n = 12;
     while (n-- > 0 && !game.state.over) {
       const uid = p.id === 'A' ? POLICIES[policy](game, p, rnd) : POLICIES.cpu(game, p);

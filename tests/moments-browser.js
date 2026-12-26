@@ -33,7 +33,7 @@ async function match(browser,seed,width,height) {
   } else {
     assert.match(verdict,/復旧したのに、信用はゼロ/);assert.match(verdict,/信用 2 → 0/);
   }
-  assert.equal(riskSeen,seed===539);
+  assert.equal(riskSeen,seed===1740);
   assert.equal(await page.locator('.cb-feedback').isVisible(),false);
   const beats=await page.evaluate(()=>window.beats);
   assert(beats.some(x=>/復旧は.派、責任は.派|単独首位が/.test(x)));
@@ -48,5 +48,5 @@ async function match(browser,seed,width,height) {
  }finally{await page.close();}
 }
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined});try{
- await Promise.all([match(browser,1,390,844),match(browser,539,1363,936)]);
+ await Promise.all([match(browser,1,390,844),match(browser,1740,1363,936)]);
 } finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

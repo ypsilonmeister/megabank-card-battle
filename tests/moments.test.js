@@ -13,6 +13,7 @@ test('a score tie is not a change of sole leader',()=>{
  assert.equal(beat({'A:score':5}),null);
  assert.match(beat({'A:score':6}).detail,/1点リード/);
  assert.match(beat({'A:score':6}).title,/B派からA派へ/);
+ assert.match(beat({'B:score':2},{reason:'B派への主担当責任+1'}).detail,/B派への主担当責任\+1/);
 });
 test('entering danger is a crossing, not a cue on every step in the zone',()=>{
  assert.match(beat({'shared:credit':2}).title,/信用残り2/);
