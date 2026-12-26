@@ -984,13 +984,26 @@
   .fields:has(.cb-readout) {flex-wrap:wrap; overflow:visible; }
   .fields .cb-readout { --cb-readout-size:.7rem; }
   .res-ledger { margin:0; padding:3px 8px; color:#ffdd9f; border-left:2px solid currentColor; font-size:12px; }
+
+  /* 狭い画面: 題名は2行まで折り返して読めるようにし、何も無い相手の場は畳む */
+  @media (max-width: 480px) {
+    .h1-icon, .tb-round { display: none; }
+    h1 { white-space: normal; word-break: keep-all; overflow-wrap: anywhere; line-height: 1.2; font-size: 12px; }
+  }
+  @media (max-width: 820px) {
+    .panel.B .fields.is-idle, .panel.C .fields.is-idle { display: none; }
+  }
+  /* 高さに余裕があるスマホでは、相手の台詞を戻す */
+  @media (max-width: 820px) and (min-height: 800px) {
+    #panel-B .line, #panel-C .line { display: block; }
+  }
 </style>
 </head>
 <body>
 <div id="app">
   <header>
     <div class="hdr-title">
-      <h1>🏦 メガバンク障害対応カードバトル</h1>
+      <h1><span class="h1-icon">🏦 </span>メガバンク障害対応<wbr>カードバトル</h1>
       <span class="sub">システムは統合された。派閥は統合されていない。</span>
     </div>
     <div class="hdr-controls">
@@ -2247,7 +2260,9 @@
     el.appendChild(lineEl);
 
     var fieldsEl = document.createElement('div');
-    fieldsEl.className = 'fields';
+    // 相手の場も継続効果も無い行は、狭い画面では畳んで高さを空ける
+    var idle = !p.zones.field.length && !badges.length;
+    fieldsEl.className = 'fields' + (idle ? ' is-idle' : '');
     fieldsEl.innerHTML = chips;
     var exposure=document.createElement('div');
     var effects=badges.map(function(b){return {label:b.text,tone:b.cls==='warn'?'warning':'good'};});
@@ -2362,7 +2377,16 @@
     document.getElementById('status').textContent = game.state.over ? '' :
       (game.currentPlayer().id === 'A' ? 'あなたの番です' : NAMES[game.currentPlayer().id] + 'の番です');
     var tb = document.getElementById('turn-badge');
-    if (tb) tb.textContent = game.state.over ? '対戦終了' : ('R ' + Math.min(game.state.turn, 12) + '/12 ・ ' + (game.currentPlayer().id === 'A' ? 'あなた' : NAMES[game.currentPlayer().id]) + 'の番');
+    if (tb) {
+      if (game.state.over) tb.textContent = '対戦終了';
+      else {
+        // ラウンド表記は共有ゲージにもあるので、狭い画面では畳めるように分ける
+        var roundEl = document.createElement('span');
+        roundEl.className = 'tb-round';
+        roundEl.textContent = 'R ' + Math.min(game.state.turn, 12) + '/12 ・ ';
+        tb.replaceChildren(roundEl, (game.currentPlayer().id === 'A' ? 'あなた' : NAMES[game.currentPlayer().id]) + 'の番');
+      }
+    }
     document.getElementById('end-turn').disabled = busy || game.state.over || game.currentPlayer().id !== 'A';
     document.getElementById('show-result').hidden = !game.state.over;
     document.getElementById('log').textContent = logText();
