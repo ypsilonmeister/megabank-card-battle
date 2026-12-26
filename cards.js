@@ -117,6 +117,21 @@ function buildCards() {
         { op: 'custom', handler: 'forecast' },
       ] },
 
+    // Continuity desk: the 6 cards are one copy each; keep all legacy types.
+    A9: { id:'A9', name:'仮設窓口の引き上げ', type:'A', cost:cost(3),
+      effects:[{op:'custom', handler:'recover', amount:1, cashProvisional:true, scoreHint:3}] },
+    A10: { id:'A10', name:'応援窓口開設', type:'A', cost:cost(3),
+      effects:[{op:'custom', handler:'recover', amount:2, rescueDesk:true, scoreHint:6}] },
+    B12: { id:'B12', name:'連名の引継書', type:'B', cost:cost(2), afterPlay:'field', effects:[], scoreHint:3 },
+    B13: { id:'B13', name:'成果の相乗り', type:'B', cost:cost(2),
+      effects:[{op:'custom', handler:'borrowCredit', scoreHint:2}] },
+    C7: { id:'C7', name:'復旧速報', type:'C', cost:cost(2),
+      effects:[{op:'custom', handler:'bulletin', scoreHint:2},{op:'state.add',state:'outward',amount:1,target:'self'}] },
+    C8: { id:'C8', name:'顔の見える謝罪', type:'C', cost:cost(2),
+      effects:[{op:'resource.add',resource:'credit',amount:3,target:'self'},
+        {op:'resource.add',resource:'resp',amount:1,target:'self'},
+        {op:'state.add',state:'outward',amount:1,target:'self'}] },
+
     // --- D: environment events (resolved by the disaster hook in rules.js) ---
     D1: { id: 'D1', name: '二次障害', type: 'D', effects: [] },
     D2: { id: 'D2', name: '原因不明', type: 'D', effects: [] },
@@ -135,9 +150,10 @@ function buildCards() {
 
 function buildDeckIds() {
   return [
-    'A2', 'A2', 'A3', 'A5', 'A1', 'A4', 'A6', 'A7', 'A8',
-    'B2', 'B2', 'B3', 'B3', 'B8', 'B1', 'B10', 'B11', 'B4', 'B5', 'B6', 'B7', 'B9',
+    'A2', 'A3', 'A5', 'A1', 'A4', 'A6', 'A7', 'A8',
+    'B2', 'B3', 'B8', 'B1', 'B10', 'B11', 'B4', 'B5', 'B6', 'B7', 'B9',
     'C1', 'C2', 'C3', 'C4', 'C5', 'C6',
+    'A9','A10','B12','B13','C7','C8',
   ];
 }
 

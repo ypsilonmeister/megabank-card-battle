@@ -5,7 +5,7 @@ async function match(browser,seed,width,height) {
  const page=await browser.newPage({viewport:{width,height},reducedMotion:'reduce'}),errors=[];
  page.on('pageerror',e=>errors.push(e.message));
  try{
-  await page.addInitScript(seed=>{Math.random=()=>(seed-.5)/1e6;localStorage.setItem('megabank.sound','off');},seed);
+  await page.addInitScript(seed=>{const t=setTimeout; window.setTimeout=(f,n,...a)=>t(f,n===450?10:n,...a); Math.random=()=>(seed-.5)/1e6;localStorage.setItem('megabank.sound','off');},seed);
   await page.goto(pathToFileURL(path.resolve(__dirname,'../index.html')).href);
   await page.evaluate(()=>{window.beats=[];const live=document.querySelector('.cb-feedback-live');
    new MutationObserver(()=>{if(live.textContent)window.beats.push(live.textContent);}).observe(live,{childList:true,subtree:true});});
@@ -33,7 +33,7 @@ async function match(browser,seed,width,height) {
   } else {
     assert.match(verdict,/復旧したのに、信用はゼロ/);assert.match(verdict,/信用 2 → 0/);
   }
-  assert.equal(riskSeen,seed===1740);
+  assert.equal(riskSeen,seed===14577);
   assert.equal(await page.locator('.cb-feedback').isVisible(),false);
   const beats=await page.evaluate(()=>window.beats);
   assert(beats.some(x=>/復旧は.派、責任は.派|単独首位が/.test(x)));
@@ -48,5 +48,5 @@ async function match(browser,seed,width,height) {
  }finally{await page.close();}
 }
 (async()=>{const browser=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined});try{
- await Promise.all([match(browser,1,390,844),match(browser,1740,1363,936)]);
+ await Promise.all([match(browser,1,390,844),match(browser,14577,1363,936)]);
 } finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

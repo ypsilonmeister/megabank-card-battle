@@ -6,7 +6,7 @@ const root=path.resolve(__dirname,'..');
 const server=http.createServer((req,res)=>{
  const u=new URL(req.url,'http://localhost');const f=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));
  if(!f.startsWith(root+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile()){res.writeHead(404);res.end();return;}
- const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.webp':'image/webp'};
+ const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css','.webp':'image/webp','.svg':'image/svg+xml'};
  res.setHeader('Content-Type',mime[path.extname(f)]||'application/octet-stream');fs.createReadStream(f).pipe(res);
 });
 async function run(b,url,seed,width,mode){
@@ -50,4 +50,4 @@ async function run(b,url,seed,width,mode){
   assert.deepEqual(errors,[]);console.log({mode,width,seed,checked,inlineBeats:seen,result:await page.locator('#result-title').innerText(),settlement:await page.locator('.res-ledger').allTextContents()});
  }finally{await page.close();}
 }
-(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let b;try{b=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined});const url='http://127.0.0.1:'+server.address().port+'/';await Promise.all([run(b,url,82,390,'refile'),run(b,url,1438,1363,'ledger')]);}finally{if(b)await b.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
+(async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));let b;try{b=await chromium.launch({executablePath:process.env.CHROMIUM_BIN||undefined});const url='http://127.0.0.1:'+server.address().port+'/';await Promise.all([run(b,url,2229,390,'refile'),run(b,url,600,1363,'ledger')]);}finally{if(b)await b.close();server.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

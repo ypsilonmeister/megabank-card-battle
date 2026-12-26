@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>メガバンク障害対応カードバトル</title>
 <link rel="stylesheet" href="engine/feedback.css">
+<link rel="stylesheet" href="engine/moment.css">
 <link rel="stylesheet" href="engine/readout.css">
 <style>
   * { box-sizing: border-box; }
@@ -971,8 +972,8 @@
   }
 
   /* The wire owns this space; announcements never cover gauges or cards. */
-  #stage:has(.cb-feedback:not([hidden])) #stage-body { display: none; }
-  #feedback-wire { width: 100%; text-align: left; }
+  #stage:has(.cb-feedback:not([hidden]), .cb-moment:not([hidden])) #stage-body { display: none; }
+  #moment-wire, #feedback-wire { width: 100%; text-align: left; }
   #feedback-wire .cb-feedback__detail { font-size:.74rem; }
   .hand-counter { font-size:11px; color:#ead79b; margin:2px 0; }
   .zoom-side .cb-readout { padding:3px 0; }
@@ -1005,6 +1006,7 @@
   </div>
   <div id="battlebar">
     <div id="stage">
+      <div id="moment-wire"></div>
       <div id="feedback-wire"></div>
       <div id="stage-body"><div class="head">障害発生。対応を開始してください。</div><div class="latest"></div></div>
       <div id="fx-layer"></div>
@@ -1036,6 +1038,7 @@
     <li>信用が0になると全員敗北（収束と同時でも敗北）。</li>
     <li><span data-rule="rounds"></span>ラウンドが終わって未収束の場合：障害度6以下は同じ得点で勝敗。7〜8は暫定稼働があるときだけ勝敗がつき、なければ全員敗北。9以上は全員敗北。</li>
     <li>ラウンドの終わりに、復旧で4以上下げた派閥（最多の1つ）は責任+1。</li>
+    <li>各派の山札は31種類各1枚。《暫定対応》から《仮設窓口の引き上げ》で本復旧に賭けるか、期限用に暫定稼働を残すか。カード詳細には、その場で実現する効果を表示。</li>
     <li>相手を指定する札は、発動のときに相手を選ぶ。CPUはそのラウンドで一番復旧した相手を狙う。</li>
   </ul>
   <form method="dialog" class="modal-actions">
@@ -1065,6 +1068,7 @@
 <script src="engine/feedback.js"></script>
 <script src="engine/readout.js"></script>
 <script src="outlook.js"></script>
+<script src="engine/moment.js"></script>
 <script src="moments.js"></script>
 <script src="cards.js"></script>
 <script src="rules.js"></script>
@@ -1100,7 +1104,16 @@
       lose: '潮目を読み違えたか……。',
     },
   };
+  function art(id) {
+    return 'assets/cards/'+id+(['A9','A10','B12','B13','C7','C8'].includes(id)?'.svg':'.webp');
+  }
   var TEXT = {
+    A9:'障害度−1。暫定稼働中はその保険を解除し、代わりに障害度−3。復旧妨害の対象。',
+    A10:'障害度−2。信用4以下で実際に復旧すると、暫定稼働を確保する。',
+    B12:'場札。次に自派が実際に復旧したとき1枚消費し、責任−1・影響力＋1。',
+    B13:'影響力＋1。他派がどこか1派でも今Rに2以上実復旧していれば、代わりに＋2。',
+    C7:'信用＋1。自派が今Rに2以上実復旧していれば、代わりに信用＋2・影響力＋1。',
+    C8:'信用＋3。その代わり、自派が責任＋1を引き受ける。',
     A1: '次の障害イベントを無効化', A2: '障害度-3（次の自分の番の前に+1）', A3: '暫定稼働を開始・貢献+1',
     A4: '障害度-4・責任+1', A5: '障害度-1・次の発言力-1', A6: '障害度-3・貢献+2・選んだ相手の責任+1',
     A7: '障害度-5・信用-2・責任+2', A8: '場札 障害度-2・貢献+3。次の障害増加を1回止める',
@@ -1113,11 +1126,15 @@
     C6: '信用+2。3ラウンド以内（最終Rまで）に収束しないと信用-3'
   };
   var GLYPH = {
+    A9:'撤収',A10:'応援',B12:'連名',B13:'相乗',C7:'速報',C8:'謝罪',
     A1: '究明', A2: '切戻', A3: '暫定', A4: '増援', A5: '手業', A6: '迂回', A7: '再起動', A8: '恒久',
     B1: '面子', B2: '根回', B3: '責任', B4: '所管外', B5: '決裁', B6: '公平', B7: '忖度', B8: '議事録', B9: '最適', B10: '交代', B11: '名簿',
     C1: '会見', C2: '報告', C3: '告知', C4: '推敲', C5: '通常', C6: '公表',
   };
   var FLAVOR = {
+    A9:'予備窓口の札を裏返す。今度は本当に戻す番だ。', A10:'シャッター半分。通帳を握った列が、ひとつ動いた。',
+    B12:'申し送りの最後には、二色の印鑑。', B13:'その写真、うちの部長も端に入れて。',
+    C7:'「見込み」ではない。いま通った振り込みがある。', C8:'「当行」じゃなく、私の名前でお詫びします。',
     A1: '原因が分かるまで、誰も帰れない。', A2: '昨日の状態に戻す。それが一番速い。', A3: '完全でなくていい。まず、動かす。',
     A4: '高い。だが今は時間のほうが高くつく。', A5: 'システムが止まっても、銀行は止まれない。', A6: '旧行の癖は、旧行の人間が一番知っている。',
     A7: '全部止めて、全部入れ直す。覚悟の再起動。', A8: '今度こそ、直す。二度と壊れないように。',
@@ -1605,22 +1622,42 @@
   var resultShown = false;
   var gameGen = 0;
   var feedback = CardBattleFeedback.create({ host: document.getElementById('feedback-wire'), motion: function () { return Motion.getMode()==='normal'; } });
+  var highlight = null;
+  function resetHighlight() {
+    if(highlight)highlight.destroy();
+    highlight=CardBattleMoment.create({host:document.getElementById('moment-wire'),motion:function(){return Motion.getMode()==='normal';}});
+  }
   var terminalMoment = null;
   var terminalReasons = [];
   CardBattleReadout.preload(Object.values(PORTRAITS).concat(Object.values(MegabankCards.buildCards()).map(function(def) {
-    return 'assets/' + (def.type === 'D' ? 'events' : 'cards') + '/' + def.id + '.webp';
+    return def.type === 'D' ? 'assets/events/'+def.id+'.webp' : art(def.id);
   })));
-  function settleMoment(before, actor, card, reason) {
+  function settleMoment(before, actor, card, reason, entries) {
+    const marks=(entries||[]).filter(e=>e.type==='continuity');
+    const after=captureMetrics();
+    const leader=s=>{const a=['A','B','C'].sort((x,y)=>s[y+':score']-s[x+':score']);return s[a[0]+':score']>s[a[1]+':score']?a[0]:null;};
+    const prior=leader(before),top=leader(after);
+    let peak=null;
+    if(marks.length)peak={kind:'combo',title:marks.map(m=>m.title).join(' × '),detail:actor+'派 ／ '+marks.map(m=>m.detail).join(' ')};
+    else if(actor && prior && prior!==actor && top===actor)peak={kind:'comeback',title:actor+'派が単独首位を奪取',detail:'《'+card+'》決裁後：'+before[actor+':score']+' → '+after[actor+':score']+'点。'};
+    else if(actor && before['shared:severity']-after['shared:severity']>=4)
+      peak={kind:'power',title:actor+'派、大規模復旧',detail:'《'+card+'》で障害度 '+before['shared:severity']+' → '+after['shared:severity']+'。'};
+    if(peak && !game.state.over){ feedback.clear(); highlight.show(peak); }
+    if(peak && game.state.over)terminalReasons.push(peak.title+' ／ '+peak.detail);
     var moment = MegabankMoments.describe(before, captureMetrics(), {
       actor: actor, card: card, reason: reason, winner: game.state.over ? game.state.winner : null
     });
-    if (!moment) return;
+    if (!moment) {
+      if(peak && !marks.length && uiLog.length)uiLog[uiLog.length-1].moment=peak.title+'：'+peak.detail;
+      return;
+    }
     if (uiLog.length) uiLog[uiLog.length - 1].moment = moment.title;
     if (game.state.over) {
       // The native results dialog is on the top layer. Present the decisive play
       // in that dialog instead of competing with it underneath.
-      feedback.clear(); terminalMoment = moment;
-    } else feedback.show(moment);
+      highlight.clear(); feedback.clear(); terminalMoment = moment;
+    } else if(!peak){ highlight.clear(); feedback.show(moment); }
+    else feedback.clear();
   }
 
   function score(p) { return p.resources.contrib + p.resources.inf - p.resources.resp * 2; }
@@ -1789,6 +1826,7 @@
   // before を渡すと（カード発動時）、その発動で動いた値を発動のログに付ける。
   function appendLogEntries(entries, targetId, before) {
     var changes = before ? describeChanges(Object.assign({}, before), entries) : '';
+    changes=[changes,...entries.filter(e=>e.type==='continuity').map(e=>e.title+'：'+e.detail)].filter(Boolean).join(' ／ ');
     var shielded = entries.filter(function (e) { return e.type === 'cause' && e.cause === 'B8'; });
     entries.forEach(function (e) {
       if (e.type === 'play') {
@@ -2167,7 +2205,7 @@
     var per = PERSONA[id];
     var fieldChips = p.zones.field.map(function (c) {
       var fd = game.cardDefs[c.defId];
-      return '<span class="fcard t' + fd.type + '"><span class="fcard-art" style="background-image:url(assets/cards/' + fd.id + '.webp)">' + escapeHtml(GLYPH[fd.id] || '札') + '</span><span class="fcard-name">《' + escapeHtml(fd.name) + '》</span></span>';
+      return '<span class="fcard t' + fd.type + '"><span class="fcard-art" style="background-image:url(' + art(fd.id) + ')">' + escapeHtml(GLYPH[fd.id] || '札') + '</span><span class="fcard-name">《' + escapeHtml(fd.name) + '》</span></span>';
     }).join('');
     var badges = buildPlayerBadges(p);
     var chips = fieldChips;
@@ -2245,7 +2283,7 @@
         card.innerHTML = '<span class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span>' +
           '<span class="cost">' + costN + '</span></span>' +
           '<span class="card-title cb-card-title">《' + escapeHtml(def.name) + '》</span>' +
-          '<span class="card-art"><img src="assets/cards/' + def.id + '.webp" alt="" onerror="this.style.display=\'none\'"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></span>' +
+          '<span class="card-art"><img src="' + art(def.id) + '" alt="" onerror="this.style.display=\'none\'"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></span>' +
           '<span class="card-text">' + escapeHtml(TEXT[def.id] || '') + '</span>' +
           '<span class="card-flavor">' + escapeHtml(FLAVOR[def.id] || '') + '</span>';
         card.addEventListener('click', function () { selectCard(c, card); });
@@ -2490,7 +2528,7 @@
     d.innerHTML = '<div class="zoom-card card t' + def.type + (def.id === 'B10' ? ' ur' : '') + '">' +
       '<div class="card-top"><span class="badge' + (def.id === 'B10' ? ' ur' : '') + '">' + (def.id === 'B10' ? 'UR' : TYPE_LABEL[def.type]) + '</span><span class="cost">' + costN + '</span></div>' +
       '<div class="card-title cb-card-title">《' + escapeHtml(def.name) + '》</div>' +
-      '<div class="card-art"><img src="assets/cards/' + def.id + '.webp" alt="" onerror="this.style.display=\'none\'"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
+      '<div class="card-art"><img src="' + art(def.id) + '" alt="" onerror="this.style.display=\'none\'"><span>' + escapeHtml(GLYPH[def.id] || '札') + '</span></div>' +
       '<p class="card-text" id="detail-description">' + escapeHtml(TEXT[def.id] || '') + '</p>' +
       '<p class="card-flavor">「' + escapeHtml(FLAVOR[def.id] || '') + '」</p></div>' +
       '<div class="zoom-side">' + predHtml + reasonHtml +
@@ -2533,7 +2571,7 @@
         var r = game.playCard('A', instance.uid, { targetPlayerId: targetId });
         if (r.ok) {
           appendLogEntries(game.state.log.slice(prevLogLen), targetId, before);
-          settleMoment(before, 'A', def.name);
+          settleMoment(before, 'A', def.name,null,game.state.log.slice(prevLogLen));
           Motion.pulseStage(false);
           Sound.play(def.id === 'B10' ? 'playUR' : 'play');
           if (!prevOver && game.state.over) playEndSound();
@@ -2607,7 +2645,7 @@
       var r = game.playCard(id, choice.uid, { targetPlayerId: targetId });
       if (r.ok) {
         appendLogEntries(game.state.log.slice(prevLogLen), targetId, before);
-        settleMoment(before, id, game.cardDefs[choice.defId].name);
+        settleMoment(before, id, game.cardDefs[choice.defId].name,null,game.state.log.slice(prevLogLen));
         Motion.pulseStage(false);
         Sound.play(choice.defId === 'B10' ? 'playUR' : 'play');
         if (!prevOver && game.state.over) playEndSound();
@@ -2656,7 +2694,7 @@
   function newGame() {
     gameGen += 1;
     feedback.clear();
-    terminalMoment = null; terminalReasons = [];
+    resetHighlight(); terminalMoment = null; terminalReasons = [];
     var resModal = document.getElementById('result-modal');
     if (resModal && resModal.open) resModal.close();
     var logModal = document.getElementById('log-modal');
