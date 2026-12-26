@@ -9,5 +9,6 @@
 - 実装: `rules.js`（ルール宣言とハンドラ）/ `cards.js`（カードデータ）— エンジン本体には手を入れていません
 - 検証: `node smoke.js` で CPU 同士の自動対戦100回が全件決着することと、相手指定・期限の動きを確認
 - 調整: `node sim.js` で A の打ち方ごとの勝率・共通敗北率などを測る
+- 画面操作の回帰確認（任意・Playwright と Chromium が必要）: `node tests/hand-navigation.js`。手札の横スクロールとキーボード操作を検証します。
 
 旧試作（単一HTML）は `prototype/` に残しています。
